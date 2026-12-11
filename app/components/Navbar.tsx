@@ -154,7 +154,14 @@ export default function Navbar() {
         const shouldFloat = y > FLOAT_THRESHOLD;
         if (shouldFloat !== floating) {
           floating = shouldFloat;
-          gsap.to(bar, { y: floating ? 12 : 0, duration: 0.5, ease: "power3.out" });
+          // Floating: drop down a little and tighten into a capsule
+          gsap.to(bar, {
+            y: floating ? 12 : 0,
+            height: floating ? 58 : 64,
+            maxWidth: floating ? "68rem" : "72rem",
+            duration: 0.5,
+            ease: "power3.out",
+          });
           gsap.to(bg, { autoAlpha: floating ? 1 : 0, duration: 0.4, ease: "power2.out" });
         }
 
@@ -309,17 +316,17 @@ export default function Navbar() {
       <header ref={headerRef} data-theme="light" className="group/nav fixed inset-x-0 top-0 z-50 px-3 sm:px-6">
         <div
           ref={barRef}
-          className="invisible relative mx-auto flex h-16 max-w-6xl items-center justify-between px-3 sm:px-4"
+          className="invisible relative mx-auto flex h-16 max-w-6xl items-center justify-between pl-4 pr-2.5 sm:pl-5 sm:pr-3"
         >
           {/* Floating glass surface (fades in once the page scrolls) */}
           <div
             ref={bgRef}
             aria-hidden
-            className="invisible absolute inset-0 -z-10 overflow-hidden rounded-2xl border border-black/[.07] bg-[var(--background)]/75 opacity-0 shadow-[0_8px_30px_-12px_rgba(0,0,0,0.18)] backdrop-blur-xl transition-[background-color,border-color] duration-300 dark:border-white/[.09] dark:shadow-[0_8px_30px_-12px_rgba(0,0,0,0.7)] group-data-[theme=dark]/nav:border-white/[.1] group-data-[theme=dark]/nav:bg-zinc-900/70"
+            className="invisible absolute inset-0 -z-10 overflow-hidden rounded-full border border-black/[.07] bg-[var(--background)]/75 opacity-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.7),0_10px_34px_-12px_rgba(0,0,0,0.2)] backdrop-blur-xl transition-[background-color,border-color,box-shadow] duration-300 dark:border-white/[.09] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_10px_34px_-12px_rgba(0,0,0,0.7)] group-data-[theme=dark]/nav:border-white/[.1] group-data-[theme=dark]/nav:bg-zinc-900/70 group-data-[theme=dark]/nav:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_10px_34px_-12px_rgba(0,0,0,0.7)]"
           >
             <div
               ref={progressRef}
-              className="absolute bottom-0 left-0 h-[2px] w-full origin-left scale-x-0 bg-gradient-to-r from-zinc-400 via-[var(--foreground)] to-zinc-400 opacity-60"
+              className="absolute inset-x-8 bottom-0 h-[2px] origin-left scale-x-0 rounded-full bg-gradient-to-r from-zinc-400 via-[var(--foreground)] to-zinc-400 opacity-60"
             />
           </div>
 
