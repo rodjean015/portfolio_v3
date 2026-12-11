@@ -4,11 +4,20 @@ import { useRef } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { ScrollToPlugin } from "gsap/ScrollToPlugin";
+import { DrawSVGPlugin } from "gsap/DrawSVGPlugin";
 import { useGSAP } from "@gsap/react";
+import Image from "next/image";
 import { site } from "@/app/data/site";
+import { experience } from "@/app/data/experience";
 import { LogoMark } from "@/app/components/Logo";
+import ThemeToggle from "@/app/components/ThemeToggle";
 
-gsap.registerPlugin(useGSAP, ScrollTrigger, ScrollToPlugin);
+gsap.registerPlugin(useGSAP, ScrollTrigger, ScrollToPlugin, DrawSVGPlugin);
+
+/** Roles marked `current` in the experience data, one per company. */
+const currentRoles = experience.filter(
+  (job, i, all) => job.current && all.findIndex((j) => j.company === job.company) === i
+);
 
 const navigation = [
   { href: "/#skills", label: "Skills" },
@@ -95,8 +104,46 @@ export default function Footer() {
         cleanups.push(() => topButton.removeEventListener("click", onTop));
       }
 
+      // ── Year and local time are filled in on the client (prerender stays static) ──
+      const year = footer.querySelector<HTMLElement>(".ft-year");
+      if (year) year.textContent = String(new Date().getFullYear());
+      const clock = footer.querySelector<HTMLElement>(".ft-time");
+      if (clock) {
+        const format = new Intl.DateTimeFormat("en-US", {
+          timeZone: site.timezone,
+          hour: "numeric",
+          minute: "2-digit",
+        });
+        const tick = () => {
+          clock.textContent = format.format(new Date());
+        };
+        tick();
+        const id = window.setInterval(tick, 15_000);
+        cleanups.push(() => window.clearInterval(id));
+      }
+
       const mm = gsap.matchMedia();
       mm.add("(prefers-reduced-motion: no-preference)", () => {
+        // ── Logo draws itself in, and again on hover ─────────────────────
+        const drawLogo = () =>
+          gsap
+            .timeline()
+            .fromTo(
+              ".ft-brand .logo-stroke",
+              { drawSVG: "0%" },
+              { drawSVG: "100%", duration: 0.9, stagger: 0.15, ease: "power2.inOut", overwrite: true }
+            )
+            .fromTo(
+              ".ft-brand .logo-dot",
+              { scale: 0, transformOrigin: "50% 50%" },
+              { scale: 1, duration: 0.5, ease: "back.out(3)", overwrite: true },
+              "-=0.25"
+            );
+        ScrollTrigger.create({ trigger: footer, start: "top 85%", once: true, onEnter: drawLogo });
+        const brand = footer.querySelector<HTMLElement>(".ft-brand");
+        const onBrandEnter = contextSafe(() => drawLogo());
+        brand?.addEventListener("mouseenter", onBrandEnter);
+
         // ── Columns and dividers ─────────────────────────────────────────
         gsap.from(".ft-col", {
           y: 40,
@@ -121,6 +168,8 @@ export default function Footer() {
           ease: "back.out(1.7)",
           scrollTrigger: { trigger: footer, start: "top 80%" },
         });
+
+        return () => brand?.removeEventListener("mouseenter", onBrandEnter);
       });
 
       return () => {
@@ -133,20 +182,49 @@ export default function Footer() {
 
   return (
     <footer ref={footerRef} data-nav-dark className="relative -mt-px overflow-hidden bg-zinc-950 text-zinc-400">
-      <div className="mx-auto max-w-6xl px-6">
+      {/* Soft glow rising from the bottom edge */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -bottom-48 left-1/2 h-80 w-[60rem] max-w-[140%] -translate-x-1/2 rounded-full bg-emerald-500/10 blur-[120px]"
+      />
+      <div className="relative mx-auto max-w-6xl px-6">
         <span className="ft-line block h-px w-full bg-white/10" />
 
         <div className="grid grid-cols-2 gap-x-6 gap-y-12 py-14 sm:py-16 lg:grid-cols-[1.6fr_1fr_1fr_auto] lg:gap-10">
           {/* Brand */}
           <div className="ft-col col-span-2 flex flex-col gap-5 lg:col-span-1">
-            <a href="#top" className="inline-flex items-center gap-2.5 text-white">
-              <LogoMark className="h-8 w-8" />
-              <span className="font-mono text-sm font-semibold">{site.name}</span>
+            <a href="#top" className="ft-brand inline-flex items-center gap-3 self-start text-white">
+              <LogoMark className="h-9 w-9" />
+              <span className="flex flex-col leading-tight">
+                <span className="text-base font-semibold tracking-tight">{site.name}</span>
+                <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-zinc-500">{site.role}</span>
+              </span>
             </a>
             <p className="max-w-xs text-sm leading-6 text-zinc-500">
-              {site.role} building web and mobile products end to end, from data models to
-              polished interfaces.
+              Building web and mobile products end to end, from data models to polished interfaces.
             </p>
+
+            {currentRoles.length > 0 && (
+              <div className="inline-flex items-center gap-3 self-start rounded-full border border-white/10 bg-white/[.03] py-1.5 pl-1.5 pr-4">
+                <span className="flex -space-x-2">
+                  {currentRoles.map((job) =>
+                    job.logo ? (
+                      <span
+                        key={job.company}
+                        className="grid h-7 w-7 place-items-center overflow-hidden rounded-full bg-white p-1 ring-2 ring-zinc-950"
+                      >
+                        <Image src={job.logo} alt="" width={20} height={20} className="h-full w-full object-contain" />
+                      </span>
+                    ) : null
+                  )}
+                </span>
+                <span className="text-xs text-zinc-400">
+                  Currently at{" "}
+                  <span className="text-zinc-200">{currentRoles.map((job) => job.company).join(" & ")}</span>
+                </span>
+              </div>
+            )}
+
             <p className="inline-flex items-center gap-2 font-mono text-xs text-zinc-500">
               <span className="relative flex h-1.5 w-1.5">
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-70" />
@@ -181,7 +259,7 @@ export default function Footer() {
           </div>
 
           {/* Back to top */}
-          <div className="ft-col col-span-2 flex items-start lg:col-span-1 lg:justify-end">
+          <div className="ft-col col-span-2 flex flex-row items-center gap-4 lg:col-span-1 lg:flex-col lg:items-end">
             <button
               type="button"
               aria-label="Back to top"
@@ -206,14 +284,29 @@ export default function Footer() {
                 </svg>
               </span>
             </button>
+            <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-zinc-600">Back to top</span>
           </div>
         </div>
 
         <span className="ft-line block h-px w-full bg-white/10" />
 
-        <div className="ft-col flex flex-wrap items-center justify-between gap-3 py-6 font-mono text-xs text-zinc-600">
-          <span>© {site.name}. All rights reserved.</span>
-          <span>Designed &amp; built with Next.js and GSAP</span>
+        <div className="ft-col flex flex-col gap-4 py-6 font-mono text-xs text-zinc-600 sm:flex-row sm:items-center sm:justify-between">
+          <span>
+            © <span className="ft-year" /> {site.name}. All rights reserved.
+          </span>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+            <span className="inline-flex items-center gap-2">
+              <svg viewBox="0 0 16 16" fill="none" aria-hidden className="h-3.5 w-3.5">
+                <circle cx="8" cy="8" r="6.2" stroke="currentColor" strokeWidth="1.3" />
+                <path d="M8 4.8V8l2 1.4" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+              </svg>
+              <span>
+                <span className="ft-time tabular-nums text-zinc-400">--:--</span> in Manila
+              </span>
+            </span>
+            {/* <span className="hidden sm:inline">Built with Next.js &amp; GSAP</span> */}
+            <ThemeToggle className="h-8! w-8! border-white/15! text-zinc-300! hover:bg-white/10! hover:text-white!" />
+          </div>
         </div>
       </div>
     </footer>

@@ -7,6 +7,7 @@ import { SplitText } from "gsap/SplitText";
 import { ScrambleTextPlugin } from "gsap/ScrambleTextPlugin";
 import { useGSAP } from "@gsap/react";
 import { site } from "@/app/data/site";
+import ContactForm from "@/app/components/ContactForm";
 
 gsap.registerPlugin(useGSAP, ScrollTrigger, SplitText, ScrambleTextPlugin);
 
@@ -62,6 +63,22 @@ export default function Contact() {
         cleanups.push(() => copyBtn.removeEventListener("click", onCopy));
       }
 
+      // ── Live local time (client-only, so prerendering stays static) ──
+      const clock = section.querySelector<HTMLElement>(".ct-time");
+      if (clock) {
+        const format = new Intl.DateTimeFormat("en-US", {
+          timeZone: site.timezone,
+          hour: "numeric",
+          minute: "2-digit",
+        });
+        const tick = () => {
+          clock.textContent = format.format(new Date());
+        };
+        tick();
+        const id = window.setInterval(tick, 15_000);
+        cleanups.push(() => window.clearInterval(id));
+      }
+
       mm.add("(prefers-reduced-motion: no-preference)", () => {
         // ── Panel opens up from a rounded card to full bleed ─────────────
         gsap.fromTo(
@@ -113,48 +130,13 @@ export default function Contact() {
           stagger: 0.1,
           scrollTrigger: { trigger: ".ct-links", start: "top 90%" },
         });
-
-        // ── Magnetic "Say hello" button ──────────────────────────────────
-        const magnet = section.querySelector<HTMLElement>(".ct-magnet");
-        const button = section.querySelector<HTMLElement>(".ct-button");
-        const label = section.querySelector<HTMLElement>(".ct-button-label");
-        const fill = section.querySelector<HTMLElement>(".ct-button-fill");
-        // Mouse/trackpad only: on touch, a tap would leave the button stuck off-centre.
-        const hasHover = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
-        if (!hasHover || !magnet || !button || !label || !fill) return;
-
-        const bx = gsap.quickTo(button, "x", { duration: 0.6, ease: "power3.out" });
-        const by = gsap.quickTo(button, "y", { duration: 0.6, ease: "power3.out" });
-        const lx = gsap.quickTo(label, "x", { duration: 0.6, ease: "power3.out" });
-        const ly = gsap.quickTo(label, "y", { duration: 0.6, ease: "power3.out" });
-
-        const onMove = (e: PointerEvent) => {
-          const r = magnet.getBoundingClientRect();
-          const dx = e.clientX - (r.left + r.width / 2);
-          const dy = e.clientY - (r.top + r.height / 2);
-          bx(dx * 0.35);
-          by(dy * 0.35);
-          lx(dx * 0.15);
-          ly(dy * 0.15);
-        };
-        const onEnter = (e: PointerEvent) => {
-          const r = button.getBoundingClientRect();
-          gsap.set(fill, { left: e.clientX - r.left, top: e.clientY - r.top });
-          gsap.to(fill, { scale: 1, duration: 0.5, ease: "power3.out", overwrite: true });
-        };
-        const onLeave = () => {
-          gsap.to([button, label], { x: 0, y: 0, duration: 1, ease: "elastic.out(1, 0.35)", overwrite: true });
-          gsap.to(fill, { scale: 0, duration: 0.4, ease: "power3.inOut", overwrite: true });
-        };
-
-        magnet.addEventListener("pointermove", onMove);
-        button.addEventListener("pointerenter", onEnter);
-        magnet.addEventListener("pointerleave", onLeave);
-        return () => {
-          magnet.removeEventListener("pointermove", onMove);
-          button.removeEventListener("pointerenter", onEnter);
-          magnet.removeEventListener("pointerleave", onLeave);
-        };
+        gsap.from(".ct-form", {
+          y: 50,
+          autoAlpha: 0,
+          duration: 1,
+          ease: "power3.out",
+          scrollTrigger: { trigger: ".ct-body", start: "top 85%" },
+        });
       });
 
       return () => {
@@ -189,17 +171,18 @@ export default function Contact() {
             <span className="text-emerald-400">something</span> great.
           </h2>
 
-          <div className="ct-body mt-12 grid gap-10 sm:mt-16 sm:gap-12 lg:grid-cols-[1fr_auto] lg:items-end">
-            <div className="max-w-lg">
-              <p className="ct-fade text-lg leading-8 text-zinc-400">
+          <div className="ct-body mt-12 grid gap-12 sm:mt-16 lg:grid-cols-[1fr_1.15fr] lg:gap-16">
+            {/* Info column */}
+            <div className="flex flex-col">
+              <p className="ct-fade max-w-md text-lg leading-8 text-zinc-400">
                 Have a product in mind, a team that needs another engineer, or just want to talk
-                shop? My inbox is always open.
+                shop? Send a message, or reach me directly.
               </p>
 
               <div className="ct-fade mt-8 flex flex-wrap items-center gap-3">
                 <a
                   href={`mailto:${site.email}`}
-                  className="break-all text-lg font-medium text-zinc-50 underline decoration-zinc-700 decoration-1 underline-offset-8 transition-colors hover:decoration-emerald-400 sm:text-2xl"
+                  className="break-all text-lg font-medium text-zinc-50 underline decoration-zinc-700 decoration-1 underline-offset-8 transition-colors hover:decoration-emerald-400 sm:text-xl"
                 >
                   {site.email}
                 </a>
@@ -216,24 +199,35 @@ export default function Contact() {
                   </span>
                 </button>
               </div>
+
+              {/* At a glance */}
+              <dl className="ct-fade mt-10 grid grid-cols-2 gap-px overflow-hidden rounded-3xl border border-white/10 bg-white/10">
+                {[
+                  { label: "Local time", value: <span className="ct-time tabular-nums">--:--</span>, hint: "Philippines (GMT+8)" },
+                  { label: "Availability", value: "Open", hint: "Freelance & full-time" },
+                  { label: "Works", value: site.location, hint: "Async-friendly" },
+                  { label: "Stack", value: "Full-stack", hint: "Web, mobile, cloud" },
+                ].map((item) => (
+                  <div key={item.label} className="bg-zinc-950/80 p-5">
+                    <dt className="font-mono text-[10px] uppercase tracking-[0.2em] text-zinc-500">{item.label}</dt>
+                    <dd className="mt-2 text-lg font-semibold tracking-tight text-white">{item.value}</dd>
+                    <dd className="mt-0.5 text-xs text-zinc-500">{item.hint}</dd>
+                  </div>
+                ))}
+              </dl>
             </div>
 
-            {/* Magnetic CTA */}
-            <div className="ct-fade ct-magnet -m-10 grid place-items-center p-10">
-              <a
-                href={`mailto:${site.email}`}
-                className="ct-button relative grid h-40 w-40 place-items-center overflow-hidden rounded-full bg-emerald-400 text-zinc-950 sm:h-44 sm:w-44"
-              >
-                <span
-                  aria-hidden
-                  className="ct-button-fill pointer-events-none absolute h-[200%] w-[200%] -translate-x-1/2 -translate-y-1/2 rounded-full bg-zinc-50"
-                  style={{ transform: "scale(0)" }}
-                />
-                <span className="ct-button-label relative flex flex-col items-center gap-1 text-base font-semibold">
-                  <Arrow className="h-5 w-5" />
-                  Say hello
-                </span>
-              </a>
+            {/* Form card */}
+            <div className="ct-form relative rounded-[2rem] border border-white/10 bg-white/[.03] p-6 shadow-[0_40px_120px_-40px_rgba(16,185,129,0.35)] backdrop-blur-xl sm:p-8">
+              <div
+                aria-hidden
+                className="pointer-events-none absolute inset-x-10 -top-px h-px bg-gradient-to-r from-transparent via-emerald-400/70 to-transparent"
+              />
+              <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-emerald-300/80">Send a message</p>
+              <p className="mt-2 text-2xl font-semibold tracking-tight text-white">Tell me about your project</p>
+              <div className="mt-7">
+                <ContactForm />
+              </div>
             </div>
           </div>
 
