@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import Image from "next/image";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
@@ -12,10 +12,8 @@ gsap.registerPlugin(useGSAP, ScrollTrigger);
 const COUNT = projects.length;
 const pad = (n: number) => String(n).padStart(2, "0");
 
-// Horizontal mode only runs on large screens for visitors who allow motion.
-// Every layout class that belongs to it uses the `lg:motion-safe:` prefix to match.
-const HORIZONTAL = "(min-width: 1024px) and (prefers-reduced-motion: no-preference)";
-const VERTICAL = "(max-width: 1023px) and (prefers-reduced-motion: no-preference)";
+/** Where each card sticks: below the navbar, a step lower per card so the stack's edges show. */
+const stickyTop = (i: number) => `calc(6rem + ${i} * 1rem)`;
 
 function SplitChars({ text }: { text: string }) {
   return (
@@ -52,25 +50,19 @@ function ArrowUpRight({ className }: { className?: string }) {
 
 export default function Projects() {
   const sectionRef = useRef<HTMLElement>(null);
-  const pinRef = useRef<HTMLDivElement>(null);
-  const trackRef = useRef<HTMLDivElement>(null);
-  const counterRef = useRef<HTMLSpanElement>(null);
-  const progressRef = useRef<HTMLSpanElement>(null);
-  const titlesRef = useRef<HTMLSpanElement>(null);
   const cursorRef = useRef<HTMLDivElement>(null);
 
   useGSAP(
     () => {
       const section = sectionRef.current;
-      const pin = pinRef.current;
-      const track = trackRef.current;
-      if (!section || !pin || !track) return;
+      if (!section) return;
 
       const panels = gsap.utils.toArray<HTMLElement>(".pj-panel", section);
+      const marks = gsap.utils.toArray<HTMLElement>(".pj-mark", section);
       const mm = gsap.matchMedia();
 
-      // ── Heading: characters rise in (all motion-safe layouts) ──────────
       mm.add("(prefers-reduced-motion: no-preference)", () => {
+        // ── Heading: characters rise in ─────────────────────────────────
         gsap.from(".pj-char", {
           yPercent: 110,
           duration: 0.9,
@@ -85,6 +77,63 @@ export default function Projects() {
           ease: "power3.out",
           stagger: 0.1,
           scrollTrigger: { trigger: ".pj-heading", start: "top 80%" },
+        });
+
+        // ── Stacked cards ───────────────────────────────────────────────
+        // Each card sticks (CSS sticky) and the next one slides up over it. Triggers use the
+        // non-sticky .pj-mark placed before each card, since a stuck element's own position
+        // can't be measured reliably.
+        panels.forEach((panel, i) => {
+          const mark = marks[i];
+          const sheet = panel.querySelector(".pj-sheet");
+          const media = panel.querySelector(".pj-media");
+          const texts = panel.querySelectorAll(".pj-text");
+
+          // The screenshot settles from a zoom as its card rises into place.
+          gsap.fromTo(
+            media,
+            { scale: 1.2 },
+            {
+              scale: 1,
+              ease: "none",
+              scrollTrigger: { trigger: mark, start: "top bottom", end: "top 25%", scrub: true },
+            }
+          );
+          gsap.from(texts, {
+            y: 24,
+            autoAlpha: 0,
+            duration: 0.7,
+            ease: "power3.out",
+            stagger: 0.06,
+            scrollTrigger: { trigger: mark, start: "top 70%" },
+          });
+
+          // While the next card covers this one, it sinks back: shrinks and darkens.
+          const nextPanel = panels[i + 1];
+          const nextMark = marks[i + 1];
+          if (!nextPanel || !nextMark) return;
+          const coveredBy = {
+            trigger: nextMark,
+            start: "top 75%",
+            end: () => `top ${parseFloat(getComputedStyle(nextPanel).top) || 0}px`,
+            scrub: true,
+            invalidateOnRefresh: true,
+          };
+          gsap.to(sheet, { scale: 0.93, ease: "none", scrollTrigger: coveredBy });
+          gsap.to(panel.querySelector(".pj-dim"), {
+            opacity: 0.45,
+            ease: "none",
+            scrollTrigger: { ...coveredBy },
+          });
+        });
+
+        gsap.from(".pj-end > *", {
+          y: 30,
+          autoAlpha: 0,
+          duration: 0.8,
+          ease: "power3.out",
+          stagger: 0.08,
+          scrollTrigger: { trigger: ".pj-end", start: "top 85%" },
         });
 
         // Other work: rows slide up, divider lines draw across
@@ -103,193 +152,6 @@ export default function Projects() {
           ease: "power3.inOut",
           stagger: 0.12,
           scrollTrigger: { trigger: ".pj-other", start: "top 80%" },
-        });
-      });
-
-      // ── Desktop: pinned horizontal gallery ─────────────────────────────
-      mm.add(HORIZONTAL, () => {
-        const distance = () => track.scrollWidth - window.innerWidth;
-        let lastIndex = -1;
-
-        const scroll = gsap.to(track, {
-          x: () => -distance(),
-          ease: "none",
-          onUpdate(this: gsap.core.Tween) {
-            gsap.set(progressRef.current, { scaleX: this.progress() });
-
-            // The counter follows whichever panel is closest to the viewport centre.
-            const mid = window.innerWidth / 2;
-            let index = 0;
-            let best = Infinity;
-            panels.forEach((panel, i) => {
-              const r = panel.getBoundingClientRect();
-              const d = Math.abs(r.left + r.width / 2 - mid);
-              if (d < best) {
-                best = d;
-                index = i;
-              }
-            });
-
-            if (index !== lastIndex && counterRef.current) {
-              lastIndex = index;
-              counterRef.current.textContent = pad(index + 1);
-              gsap.fromTo(
-                counterRef.current,
-                { yPercent: 60, autoAlpha: 0 },
-                { yPercent: 0, autoAlpha: 1, duration: 0.4, ease: "power3.out" }
-              );
-              gsap.to(titlesRef.current, {
-                yPercent: (-100 / COUNT) * index,
-                duration: 0.6,
-                ease: "power3.inOut",
-                overwrite: true,
-              });
-            }
-          },
-          scrollTrigger: {
-            trigger: pin,
-            pin: true,
-            scrub: 1,
-            start: "top top",
-            end: () => `+=${distance()}`,
-            invalidateOnRefresh: true,
-          },
-        });
-
-        panels.forEach((panel) => {
-          const card = panel.querySelector(".pj-card");
-          const media = panel.querySelector(".pj-media");
-          const texts = panel.querySelectorAll(".pj-text");
-          const number = panel.querySelector(".pj-number");
-
-          // Giant outlined number drifts slower than the card
-          gsap.fromTo(
-            number,
-            { xPercent: 60 },
-            {
-              xPercent: -40,
-              ease: "none",
-              scrollTrigger: {
-                trigger: panel,
-                containerAnimation: scroll,
-                start: "left right",
-                end: "right left",
-                scrub: true,
-              },
-            }
-          );
-
-          // Card grows and straightens as it slides into view
-          gsap.fromTo(
-            card,
-            { scale: 0.82, rotation: 2.5, autoAlpha: 0.4 },
-            {
-              scale: 1,
-              rotation: 0,
-              autoAlpha: 1,
-              ease: "none",
-              scrollTrigger: {
-                trigger: panel,
-                containerAnimation: scroll,
-                start: "left right",
-                end: "left 45%",
-                scrub: true,
-              },
-            }
-          );
-
-          // Image drifts inside its frame for depth
-          gsap.fromTo(
-            media,
-            { xPercent: -7 },
-            {
-              xPercent: 7,
-              ease: "none",
-              scrollTrigger: {
-                trigger: panel,
-                containerAnimation: scroll,
-                start: "left right",
-                end: "right left",
-                scrub: true,
-              },
-            }
-          );
-
-          gsap.from(texts, {
-            y: 28,
-            autoAlpha: 0,
-            duration: 0.7,
-            ease: "power3.out",
-            stagger: 0.07,
-            scrollTrigger: {
-              trigger: panel,
-              containerAnimation: scroll,
-              start: "left 65%",
-              toggleActions: "play none none reverse",
-            },
-          });
-        });
-
-        gsap.fromTo(
-          ".pj-end",
-          { x: 120, autoAlpha: 0 },
-          {
-            x: 0,
-            autoAlpha: 1,
-            ease: "none",
-            scrollTrigger: {
-              trigger: ".pj-end",
-              containerAnimation: scroll,
-              start: "left right",
-              end: "left 65%",
-              scrub: true,
-            },
-          }
-        );
-      });
-
-      // ── Mobile / tablet: clip-path reveals ─────────────────────────────
-      mm.add(VERTICAL, () => {
-        panels.forEach((panel) => {
-          const card = panel.querySelector(".pj-card");
-          const media = panel.querySelector(".pj-media");
-          const texts = panel.querySelectorAll(".pj-text");
-
-          gsap.fromTo(
-            card,
-            { clipPath: "inset(12% 8% 12% 8% round 24px)" },
-            {
-              clipPath: "inset(0% 0% 0% 0% round 24px)",
-              ease: "none",
-              scrollTrigger: { trigger: card, start: "top 92%", end: "top 45%", scrub: true },
-            }
-          );
-          gsap.fromTo(
-            media,
-            { scale: 1.25 },
-            {
-              scale: 1,
-              ease: "none",
-              scrollTrigger: { trigger: card, start: "top bottom", end: "bottom 40%", scrub: true },
-            }
-          );
-          gsap.from(texts, {
-            y: 24,
-            autoAlpha: 0,
-            duration: 0.7,
-            ease: "power3.out",
-            stagger: 0.07,
-            scrollTrigger: { trigger: panel, start: "top 70%" },
-          });
-          gsap.fromTo(
-            panel.querySelector(".pj-number"),
-            { yPercent: 40 },
-            {
-              yPercent: -30,
-              ease: "none",
-              scrollTrigger: { trigger: panel, start: "top bottom", end: "bottom top", scrub: true },
-            }
-          );
         });
       });
 
@@ -351,7 +213,7 @@ export default function Projects() {
 
   return (
     <section id="projects" ref={sectionRef} className="relative">
-      {/* Cursor bubble (outside the pinned/transformed track so `fixed` stays fixed) */}
+      {/* Cursor bubble (outside the scaled cards so `fixed` stays fixed) */}
       <div
         ref={cursorRef}
         aria-hidden
@@ -364,16 +226,10 @@ export default function Projects() {
         </div>
       </div>
 
-      <div
-        ref={pinRef}
-        className="relative lg:motion-safe:h-svh lg:motion-safe:overflow-hidden"
-      >
-        <div
-          ref={trackRef}
-          className="mx-auto flex max-w-6xl flex-col gap-16 px-6 py-16 will-change-transform sm:gap-24 sm:py-24 lg:motion-safe:mx-0 lg:motion-safe:h-full lg:motion-safe:w-max lg:motion-safe:max-w-none lg:motion-safe:flex-row lg:motion-safe:items-center lg:motion-safe:gap-20 lg:motion-safe:py-0 lg:motion-safe:pl-[max(1.5rem,calc((100vw_-_72rem)/2_+_1.5rem))] lg:motion-safe:pr-[12vw] lg:motion-safe:pt-16"
-        >
-          {/* Intro */}
-          <header className="pj-heading flex max-w-md shrink-0 flex-col lg:motion-safe:w-[26rem]">
+      <div className="mx-auto max-w-6xl px-6 pt-16 sm:pt-24">
+        {/* Intro */}
+        <header className="pj-heading flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
+          <div>
             <p className="pj-intro-fade font-mono text-xs uppercase tracking-[0.2em] text-zinc-500">
               Selected work · {pad(COUNT)}
             </p>
@@ -384,166 +240,143 @@ export default function Projects() {
                 <SplitChars text="built & shipped." />
               </span>
             </h2>
-            <p className="pj-intro-fade mt-6 text-base leading-7 text-zinc-600 dark:text-zinc-400">
-              Production platforms, mobile apps and brand sites — each one designed, built and
-              deployed end to end.
-            </p>
-            <p className="pj-intro-fade mt-8 hidden items-center gap-3 font-mono text-xs text-zinc-500 lg:motion-safe:flex">
-              <span className="h-px w-10 bg-zinc-400" />
-              Keep scrolling
-            </p>
-          </header>
-
-          {/* Project panels */}
-          {projects.map((project, i) => (
-            <article
-              key={project.image}
-              className="pj-panel relative isolate flex shrink-0 flex-col gap-6 lg:motion-safe:w-[min(58vw,calc((100svh_-_21rem)_*_1.414))]"
-            >
-              {/* Giant outlined index behind the card */}
-              <span
-                aria-hidden
-                className="pj-number pointer-events-none absolute -top-[0.62em] right-2 -z-10 select-none text-[7rem] font-semibold leading-none tracking-[-0.06em] text-transparent [-webkit-text-stroke:1px_rgba(0,0,0,0.12)] sm:text-[10rem] dark:[-webkit-text-stroke:1px_rgba(255,255,255,0.14)]"
-              >
-                {pad(i + 1)}
-              </span>
-
-              <div className="pj-card group relative aspect-[2000/1414] overflow-hidden rounded-3xl border border-black/[.08] bg-zinc-100 shadow-[0_40px_80px_-30px_rgba(0,0,0,0.35)] dark:border-white/[.1] dark:bg-zinc-900">
-                <div className="pj-media absolute inset-y-0 -left-[8%] w-[116%]">
-                  <Image
-                    src={project.image}
-                    alt={`${project.title} — ${project.category}`}
-                    fill
-                    sizes="(min-width: 1024px) 60vw, 100vw"
-                    className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
-                  />
-                </div>
-
-                {/* Hover: gradient + spotlight under the cursor */}
-                <div
-                  aria-hidden
-                  className="pointer-events-none absolute inset-0 bg-gradient-to-t from-zinc-950/45 via-zinc-950/0 to-zinc-950/0 opacity-0 transition-opacity duration-500 group-hover:opacity-100"
-                />
-                <div
-                  aria-hidden
-                  className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-500 group-hover:opacity-100"
-                  style={{
-                    background:
-                      "radial-gradient(420px circle at var(--spot-x, 50%) var(--spot-y, 50%), rgba(255,255,255,0.16), transparent 60%)",
-                  }}
-                />
-
-                {/* Status badge */}
-                <span className="absolute left-4 top-4 inline-flex items-center gap-2 rounded-full border border-white/40 bg-white/70 px-3 py-1 font-mono text-[11px] font-medium text-zinc-800 shadow-sm backdrop-blur-md dark:border-white/10 dark:bg-zinc-950/60 dark:text-zinc-200">
-                  <span className="relative flex h-1.5 w-1.5">
-                    {project.liveUrl && (
-                      <span className="absolute inset-0 animate-ping rounded-full bg-emerald-400/80 motion-reduce:hidden" />
-                    )}
-                    <span
-                      className={`relative h-1.5 w-1.5 rounded-full ${project.liveUrl ? "bg-emerald-500" : "bg-amber-400"}`}
-                    />
-                  </span>
-                  {project.liveUrl ? "Live" : "Case study"}
-                </span>
-
-                {/* Whole card links to the live site */}
-                {project.liveUrl && (
-                  <a
-                    href={project.liveUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={`Visit ${project.title}`}
-                    className="pj-link absolute inset-0 z-10 rounded-3xl outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-400"
-                  />
-                )}
-              </div>
-
-              <div className="grid gap-4 sm:grid-cols-[1fr_1.3fr] sm:gap-8">
-                <div>
-                  <p className="pj-text font-mono text-xs text-zinc-500">{project.category}</p>
-                  <h3 className="pj-text mt-1.5 text-2xl font-semibold tracking-tight text-[var(--foreground)]">
-                    {project.title}
-                  </h3>
-                  {project.liveUrl && (
-                    <a
-                      href={project.liveUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="pj-text group/link mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-[var(--foreground)]"
-                    >
-                      <span className="bg-[linear-gradient(currentColor,currentColor)] bg-[length:0%_1px] bg-left-bottom bg-no-repeat pb-0.5 transition-[background-size] duration-300 group-hover/link:bg-[length:100%_1px]">
-                        Visit site
-                      </span>
-                      <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover/link:-translate-y-0.5 group-hover/link:translate-x-0.5" />
-                    </a>
-                  )}
-                </div>
-                <div>
-                  <p className="pj-text text-sm lg:motion-safe:line-clamp-3 leading-6 text-zinc-600 dark:text-zinc-400">
-                    {project.description}
-                  </p>
-                  <ul className="pj-text mt-3 flex flex-wrap gap-1.5">
-                    {project.tags.map((tag) => (
-                      <li
-                        key={tag}
-                        className="rounded-full border border-black/[.08] px-2 py-0.5 text-[11px] text-zinc-600 dark:border-white/[.1] dark:text-zinc-400"
-                      >
-                        {tag}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-            </article>
-          ))}
-
-          {/* End card */}
-          <div className="pj-end flex shrink-0 flex-col items-start gap-5 lg:motion-safe:w-[22rem]">
-            <p className="font-mono text-xs uppercase tracking-[0.2em] text-zinc-500">What&apos;s next</p>
-            <p className="text-3xl font-semibold leading-tight tracking-tight text-[var(--foreground)]">
-              Your product could be the next one here.
-            </p>
-            <a
-              href="#contact"
-              className="group inline-flex items-center gap-2 rounded-full bg-[var(--foreground)] px-5 py-3 text-sm font-medium text-[var(--background)] transition-[opacity,transform] hover:opacity-90 active:scale-[0.97]"
-            >
-              Start a project
-              <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-            </a>
           </div>
+          <p className="pj-intro-fade max-w-sm text-base leading-7 text-zinc-600 dark:text-zinc-400">
+            Production platforms, mobile apps and brand sites — each one designed, built and
+            deployed end to end.
+          </p>
+        </header>
+
+        {/* Project cards: each sticks, and the next slides over it */}
+        <div className="mt-12 flex flex-col sm:mt-16">
+          {projects.map((project, i) => (
+            <Fragment key={project.image}>
+              <div aria-hidden className="pj-mark h-0" />
+              <article
+                className={`pj-panel sticky ${i < COUNT - 1 ? "mb-10 sm:mb-16" : ""}`}
+                style={{ top: stickyTop(i) }}
+              >
+                <div className="pj-sheet relative origin-top overflow-hidden rounded-[2rem] border border-black/[.08] bg-[var(--background)] p-3 shadow-[0_-24px_60px_-36px_rgba(0,0,0,0.45)] will-change-transform sm:p-4 lg:grid lg:grid-cols-[1.5fr_1fr] lg:gap-10 dark:border-white/[.1] dark:shadow-[0_-24px_60px_-30px_rgba(0,0,0,0.9)]">
+                  <div className="pj-card group relative aspect-[2000/1414] overflow-hidden rounded-[1.4rem] border border-black/[.06] bg-zinc-100 dark:border-white/[.08] dark:bg-zinc-900">
+                    <div className="pj-media absolute inset-0">
+                      <Image
+                        src={project.image}
+                        alt={`${project.title} — ${project.category}`}
+                        fill
+                        sizes="(min-width: 1024px) 680px, 100vw"
+                        className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
+                      />
+                    </div>
+
+                    {/* Hover: gradient + spotlight under the cursor */}
+                    <div
+                      aria-hidden
+                      className="pointer-events-none absolute inset-0 bg-gradient-to-t from-zinc-950/45 via-zinc-950/0 to-zinc-950/0 opacity-0 transition-opacity duration-500 group-hover:opacity-100"
+                    />
+                    <div
+                      aria-hidden
+                      className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-500 group-hover:opacity-100"
+                      style={{
+                        background:
+                          "radial-gradient(420px circle at var(--spot-x, 50%) var(--spot-y, 50%), rgba(255,255,255,0.16), transparent 60%)",
+                      }}
+                    />
+
+                    {/* Status badge */}
+                    <span className="absolute left-4 top-4 inline-flex items-center gap-2 rounded-full border border-white/40 bg-white/70 px-3 py-1 font-mono text-[11px] font-medium text-zinc-800 shadow-sm backdrop-blur-md dark:border-white/10 dark:bg-zinc-950/60 dark:text-zinc-200">
+                      <span className="relative flex h-1.5 w-1.5">
+                        {project.liveUrl && (
+                          <span className="absolute inset-0 animate-ping rounded-full bg-emerald-400/80 motion-reduce:hidden" />
+                        )}
+                        <span
+                          className={`relative h-1.5 w-1.5 rounded-full ${project.liveUrl ? "bg-emerald-500" : "bg-amber-400"}`}
+                        />
+                      </span>
+                      {project.liveUrl ? "Live" : "Case study"}
+                    </span>
+
+                    {/* Whole card links to the live site */}
+                    {project.liveUrl && (
+                      <a
+                        href={project.liveUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`Visit ${project.title}`}
+                        className="pj-link absolute inset-0 z-10 rounded-[1.4rem] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-400"
+                      />
+                    )}
+                  </div>
+
+                  <div className="relative flex flex-col px-2 pb-3 pt-5 sm:px-3 lg:px-0 lg:py-4 lg:pr-4">
+                    {/* Outlined index */}
+                    <span
+                      aria-hidden
+                      className="pointer-events-none absolute right-2 top-2 hidden select-none text-6xl sm:block font-semibold leading-none tracking-[-0.06em] text-transparent [-webkit-text-stroke:1px_rgba(0,0,0,0.14)] lg:right-4 lg:top-4 lg:text-8xl dark:[-webkit-text-stroke:1px_rgba(255,255,255,0.16)]"
+                    >
+                      {pad(i + 1)}
+                    </span>
+                    <p className="pj-text font-mono text-xs text-zinc-500">
+                      {pad(i + 1)} / {pad(COUNT)} · {project.category}
+                    </p>
+                    <h3 className="pj-text mt-2 pr-16 text-2xl font-semibold tracking-tight text-[var(--foreground)] lg:text-3xl">
+                      {project.title}
+                    </h3>
+                    <p className="pj-text mt-3 line-clamp-3 text-sm leading-6 text-zinc-600 lg:mt-4 lg:line-clamp-none dark:text-zinc-400">
+                      {project.description}
+                    </p>
+                    <ul className="pj-text mt-4 flex flex-wrap gap-1.5">
+                      {project.tags.map((tag) => (
+                        <li
+                          key={tag}
+                          className="rounded-full border border-black/[.08] px-2 py-0.5 text-[11px] text-zinc-600 dark:border-white/[.1] dark:text-zinc-400"
+                        >
+                          {tag}
+                        </li>
+                      ))}
+                    </ul>
+                    {project.liveUrl && (
+                      <a
+                        href={project.liveUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="pj-text group/link mt-5 inline-flex items-center gap-1.5 self-start text-sm font-medium text-[var(--foreground)] lg:mt-auto"
+                      >
+                        <span className="bg-[linear-gradient(currentColor,currentColor)] bg-[length:0%_1px] bg-left-bottom bg-no-repeat pb-0.5 transition-[background-size] duration-300 group-hover/link:bg-[length:100%_1px]">
+                          Visit site
+                        </span>
+                        <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover/link:-translate-y-0.5 group-hover/link:translate-x-0.5" />
+                      </a>
+                    )}
+                  </div>
+
+                  {/* Darkens as the next card covers this one */}
+                  <div aria-hidden className="pj-dim pointer-events-none absolute inset-0 z-20 bg-zinc-950 opacity-0" />
+                </div>
+              </article>
+            </Fragment>
+          ))}
         </div>
 
-        {/* Progress HUD (horizontal mode only) */}
-        <div className="pointer-events-none absolute inset-x-0 bottom-8 hidden lg:motion-safe:block">
-          <div className="mx-auto flex max-w-6xl items-center gap-4 px-6 font-mono text-xs text-zinc-500">
-            <span className="inline-flex overflow-hidden">
-              <span ref={counterRef} className="inline-block text-[var(--foreground)]">
-                01
-              </span>
-            </span>
-            {/* Current project name rolls with the counter */}
-            <span className="relative h-4 w-32 overflow-hidden">
-              <span ref={titlesRef} className="absolute inset-x-0 top-0 flex flex-col">
-                {projects.map((project) => (
-                  <span key={project.image} className="h-4 truncate leading-4 text-zinc-500">
-                    {project.title}
-                  </span>
-                ))}
-              </span>
-            </span>
-            <span className="relative h-px flex-1 bg-black/[.1] dark:bg-white/[.12]">
-              <span
-                ref={progressRef}
-                className="absolute inset-0 origin-left scale-x-0 bg-[var(--foreground)]"
-              />
-            </span>
-            <span>{pad(COUNT)}</span>
+        {/* End card */}
+        <div className="pj-end mt-20 flex flex-col items-start gap-5 sm:mt-28 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="font-mono text-xs uppercase tracking-[0.2em] text-zinc-500">What&apos;s next</p>
+            <p className="mt-3 text-3xl font-semibold leading-tight tracking-tight text-[var(--foreground)]">
+              Your product could be the next one here.
+            </p>
           </div>
+          <a
+            href="#contact"
+            className="group inline-flex shrink-0 items-center gap-2 rounded-full bg-[var(--foreground)] px-5 py-3 text-sm font-medium text-[var(--background)] transition-[opacity,transform] hover:opacity-90 active:scale-[0.97]"
+          >
+            Start a project
+            <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+          </a>
         </div>
       </div>
 
       {/* Other work */}
-      <div className="pj-other mx-auto max-w-6xl px-6 pb-20 pt-8 sm:pb-28 lg:motion-safe:pt-24">
+      <div className="pj-other mx-auto max-w-6xl px-6 pb-20 pt-20 sm:pb-28 sm:pt-24">
         <p className="font-mono text-xs uppercase tracking-[0.2em] text-zinc-500">Other work</p>
         <ul className="mt-6">
           {otherProjects.map((project, i) => (
