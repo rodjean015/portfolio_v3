@@ -6,10 +6,11 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { SplitText } from "gsap/SplitText";
 import { ScrollToPlugin } from "gsap/ScrollToPlugin";
+import { ScrambleTextPlugin } from "gsap/ScrambleTextPlugin";
 import { useGSAP } from "@gsap/react";
 import { experience } from "@/app/data/experience";
 
-gsap.registerPlugin(useGSAP, ScrollTrigger, SplitText, ScrollToPlugin);
+gsap.registerPlugin(useGSAP, ScrollTrigger, SplitText, ScrollToPlugin, ScrambleTextPlugin);
 
 const COUNT = experience.length;
 const yearOf = (date: string) => date.match(/\d{4}/)?.[0] ?? date;
@@ -84,24 +85,45 @@ export default function Experience() {
 
       const list = section.querySelector<HTMLElement>(".ex-list");
       const items = gsap.utils.toArray<HTMLElement>(".ex-item", section);
-      const rollers = gsap.utils.toArray<HTMLElement>(".ex-roller", section);
+      const nowCompany = section.querySelector<HTMLElement>(".ex-now-company");
+      const nowRole = section.querySelector<HTMLElement>(".ex-now-role");
+      const nowYear = section.querySelector<HTMLElement>(".ex-now-year");
       if (!list) return;
+
+      /** "Now viewing" text decodes into the new role. */
+      const scramble = (el: HTMLElement | null, text: string, chars: string, duration: number) => {
+        if (!el) return;
+        gsap.to(el, {
+          duration,
+          scrambleText: { text, chars, speed: 0.6, revealDelay: 0.15 },
+          ease: "none",
+          overwrite: true,
+        });
+      };
 
       let active = -1;
       const setActive = (index: number) => {
         if (index === active) return;
+        const first = active === -1;
         active = index;
         items.forEach((item, i) => {
           item.dataset.active = String(i === index);
         });
-        rollers.forEach((roller) => {
-          gsap.to(roller, {
-            yPercent: (-100 / COUNT) * index,
-            duration: 0.8,
-            ease: "power4.inOut",
-            overwrite: true,
-          });
-        });
+        if (!first) {
+          const job = experience[index];
+          scramble(nowCompany, job.company, "upperCase", 0.7);
+          scramble(nowRole, job.role, "lowerCase", 0.8);
+          scramble(nowYear, yearOf(job.start), "0123456789", 0.6);
+          // A ring pulses out of the newly active role's node.
+          const ring = items[index]?.querySelector(".ex-ring");
+          if (ring) {
+            gsap.fromTo(
+              ring,
+              { scale: 1, autoAlpha: 0.7 },
+              { scale: 2.6, autoAlpha: 0, duration: 0.9, ease: "power2.out", overwrite: true }
+            );
+          }
+        }
         section.querySelectorAll<HTMLElement>(".ex-seg").forEach((seg, i) => {
           gsap.to(seg, { scaleX: i <= index ? 1 : 0, duration: 0.6, ease: "power3.inOut", overwrite: true });
         });
@@ -145,18 +167,17 @@ export default function Experience() {
       mm.add("(prefers-reduced-motion: no-preference)", () => {
         setActive(0);
 
-        // ── Heading: words sharpen out of a blur ─────────────────────────
+        // ── Heading: lines slide up from behind a mask ───────────────────
         SplitText.create(".ex-heading", {
-          type: "words",
+          type: "lines",
+          mask: "lines",
           autoSplit: true,
           onSplit: (self) =>
-            gsap.from(self.words, {
-              autoAlpha: 0,
-              y: 18,
-              filter: "blur(12px)",
-              duration: 1,
-              ease: "power3.out",
-              stagger: 0.07,
+            gsap.from(self.lines, {
+              yPercent: 105,
+              duration: 1.1,
+              ease: "expo.out",
+              stagger: 0.12,
               scrollTrigger: { trigger: ".ex-heading", start: "top 85%" },
             }),
         });
@@ -169,24 +190,16 @@ export default function Experience() {
           scrollTrigger: { trigger: ".ex-heading", start: "top 80%" },
         });
 
-        // ── Timeline line draws with scroll; a glowing dot rides its tip ──
-        gsap
-          .timeline({
-            scrollTrigger: {
-              trigger: list,
-              start: "top 60%",
-              end: "bottom 85%",
-              scrub: 0.6,
-              invalidateOnRefresh: true,
-            },
-          })
-          .fromTo(".ex-fill", { scaleY: 0 }, { scaleY: 1, ease: "none" }, 0)
-          .fromTo(
-            ".ex-dot",
-            { y: 0 },
-            { y: () => list.offsetHeight - 16, ease: "none" },
-            0
-          );
+        // ── Timeline line draws with scroll ──────────────────────────────
+        gsap.fromTo(
+          ".ex-fill",
+          { scaleY: 0 },
+          {
+            scaleY: 1,
+            ease: "none",
+            scrollTrigger: { trigger: list, start: "top 60%", end: "bottom 85%", scrub: 0.6 },
+          }
+        );
 
         // ── Which role is "current": the last one past 60% of the viewport
         ScrollTrigger.create({
@@ -206,36 +219,36 @@ export default function Experience() {
           onLeaveBack: () => setActive(0),
         });
 
-        // ── Each role reveals once as it enters ──────────────────────────
+        // ── Each role card folds up into place, tied to scroll ───────────
         items.forEach((item) => {
+          gsap.fromTo(
+            item.querySelector(".ex-fold"),
+            { rotationX: -38, y: 70, autoAlpha: 0, transformPerspective: 1400, transformOrigin: "50% 0%" },
+            {
+              rotationX: 0,
+              y: 0,
+              autoAlpha: 1,
+              ease: "power1.out",
+              scrollTrigger: { trigger: item, start: "top 98%", end: "top 62%", scrub: 0.5 },
+            }
+          );
+
+          // Details follow once the card is mostly in.
           const tl = gsap.timeline({
-            scrollTrigger: { trigger: item, start: "top 82%" },
+            scrollTrigger: { trigger: item, start: "top 72%" },
             defaults: { ease: "power3.out" },
           });
-
-          tl.from(item.querySelector(".ex-node"), {
-            scale: 0,
-            duration: 0.6,
-            ease: "back.out(2.5)",
-          })
+          tl.from(item.querySelector(".ex-node"), { scale: 0, duration: 0.6, ease: "back.out(2.5)" })
             .from(
               item.querySelector(".ex-logo"),
-              { scale: 0.4, rotation: -20, autoAlpha: 0, duration: 0.7, ease: "back.out(2)" },
-              0.05
+              { rotationY: 90, autoAlpha: 0, duration: 0.7, transformPerspective: 400 },
+              0
             )
-            .fromTo(
-              item.querySelector(".ex-role"),
-              { clipPath: "inset(0% 100% 0% 0%)" },
-              { clipPath: "inset(0% 0% 0% 0%)", duration: 0.9, ease: "power4.inOut" },
-              0.05
-            )
-            .from(item.querySelectorAll(".ex-meta"), { autoAlpha: 0, x: -16, duration: 0.6, stagger: 0.08 }, 0.2)
-            .from(item.querySelectorAll(".ex-point"), { autoAlpha: 0, y: 16, duration: 0.6, stagger: 0.1 }, 0.35)
-;
+            .from(item.querySelectorAll(".ex-point"), { autoAlpha: 0, x: -14, duration: 0.6, stagger: 0.1 }, 0.15);
 
           const tags = item.querySelectorAll(".ex-tag");
           if (tags.length) {
-            tl.from(tags, { autoAlpha: 0, y: 8, duration: 0.4, stagger: 0.04 }, 0.5);
+            tl.from(tags, { autoAlpha: 0, scale: 0.8, duration: 0.4, stagger: 0.04, ease: "back.out(2)" }, 0.3);
           }
 
           item.querySelectorAll<HTMLElement>(".ex-num").forEach((num) => {
@@ -294,36 +307,19 @@ export default function Experience() {
               </span>
             </div>
 
-            <div className="relative mt-4 h-7 overflow-hidden">
-              <div className="ex-roller">
-                {experience.map((job) => (
-                  <p key={job.company} className="h-7 truncate text-lg font-semibold leading-7 text-[var(--foreground)]">
-                    {job.company}
-                  </p>
-                ))}
-              </div>
-            </div>
-            <div className="relative h-5 overflow-hidden">
-              <div className="ex-roller">
-                {experience.map((job) => (
-                  <p key={job.company} className="h-5 truncate text-sm leading-5 text-zinc-500">
-                    {job.role}
-                  </p>
-                ))}
-              </div>
-            </div>
-            <div aria-hidden className="relative mt-2 h-[4.5rem] overflow-hidden">
-              <div className="ex-roller">
-                {experience.map((job) => (
-                  <p
-                    key={job.company}
-                    className="h-[4.5rem] font-mono text-6xl font-semibold leading-[4.5rem] tracking-tighter text-black/45 tabular-nums dark:text-white/35"
-                  >
-                    {yearOf(job.start)}
-                  </p>
-                ))}
-              </div>
-            </div>
+            {/* Text scrambles into the active role (see setActive) */}
+            <p className="ex-now-company relative mt-4 h-7 truncate text-lg font-semibold leading-7 text-[var(--foreground)]">
+              {experience[0].company}
+            </p>
+            <p className="ex-now-role relative h-5 truncate text-sm leading-5 text-zinc-500">
+              {experience[0].role}
+            </p>
+            <p
+              aria-hidden
+              className="ex-now-year relative mt-2 h-[4.5rem] font-mono text-6xl font-semibold leading-[4.5rem] tracking-tighter text-black/45 tabular-nums dark:text-white/35"
+            >
+              {yearOf(experience[0].start)}
+            </p>
 
             {/* Segmented progress, one segment per role */}
             <div className="relative mt-5 flex gap-1.5">
@@ -374,15 +370,11 @@ export default function Experience() {
 
         {/* Timeline */}
         <ol className="ex-list relative">
-          {/* Track, animated fill and travelling dot */}
+          {/* Track and animated fill */}
           <span aria-hidden className="absolute bottom-2 left-[11px] top-2 w-px bg-black/[.08] dark:bg-white/[.1]" />
           <span
             aria-hidden
             className="ex-fill absolute bottom-2 left-[11px] top-2 w-px origin-top bg-gradient-to-b from-emerald-500 via-emerald-500/70 to-[var(--foreground)]"
-          />
-          <span
-            aria-hidden
-            className="ex-dot absolute left-[4px] top-2 hidden h-4 w-4 rounded-full bg-emerald-500 shadow-[0_0_0_4px_rgba(16,185,129,0.18),0_0_24px_4px_rgba(16,185,129,0.45)] motion-safe:block"
           />
 
           {experience.map((job, i) => (
@@ -392,10 +384,16 @@ export default function Experience() {
               className="ex-item group/item relative pb-6 pl-8 last:pb-0 sm:pb-8 sm:pl-10"
             >
               {/* Node */}
+              <span
+                aria-hidden
+                className="ex-ring pointer-events-none absolute left-0 top-8 h-[23px] w-[23px] rounded-full border-2 border-emerald-500 opacity-0"
+              />
               <span className="ex-node absolute left-0 top-8 grid h-[23px] w-[23px] place-items-center rounded-full border border-black/[.12] bg-[var(--background)] transition-colors duration-500 group-data-[active=true]/item:border-emerald-500 dark:border-white/[.16]">
                 <span className="h-2 w-2 rounded-full bg-zinc-300 transition-[background-color,transform] duration-500 group-data-[active=true]/item:scale-125 group-data-[active=true]/item:bg-emerald-500 dark:bg-zinc-700" />
               </span>
 
+              {/* Fold wrapper: GSAP animates this, the card inside keeps its CSS transitions */}
+              <div className="ex-fold">
               <div className="relative rounded-3xl border border-transparent p-5 opacity-85 transition-[opacity,background-color,border-color,box-shadow] duration-500 group-data-[active=true]/item:border-black/[.08] group-data-[active=true]/item:bg-white group-data-[active=true]/item:opacity-100 group-data-[active=true]/item:shadow-[0_24px_60px_-30px_rgba(0,0,0,0.25)] sm:p-7 dark:group-data-[active=true]/item:border-white/[.1] dark:group-data-[active=true]/item:bg-white/[.03] dark:group-data-[active=true]/item:shadow-[0_24px_60px_-30px_rgba(0,0,0,0.8)]">
                 {/* Emerald edge on the active card */}
                 <span
@@ -483,6 +481,7 @@ export default function Experience() {
                     ))}
                   </ul>
                 )}
+              </div>
               </div>
             </li>
           ))}
