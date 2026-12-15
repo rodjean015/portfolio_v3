@@ -4,12 +4,11 @@ import { useRef } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { SplitText } from "gsap/SplitText";
-import { ScrambleTextPlugin } from "gsap/ScrambleTextPlugin";
-import { pauseWhenOffscreen } from "@/app/lib/motion";
+import { DrawSVGPlugin } from "gsap/DrawSVGPlugin";
 import { useGSAP } from "@gsap/react";
 import { skills } from "@/app/data/skills";
 
-gsap.registerPlugin(useGSAP, ScrollTrigger, SplitText, ScrambleTextPlugin);
+gsap.registerPlugin(useGSAP, ScrollTrigger, SplitText, DrawSVGPlugin);
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -122,17 +121,20 @@ export default function Skills() {
       const mm = gsap.matchMedia();
 
       mm.add("(prefers-reduced-motion: no-preference)", () => {
-        // ── Heading: lines rise out of a mask ──────────────────────────────
+        // ── Heading: letters flip up into place ──────────────────────────
         SplitText.create(".sk-heading", {
-          type: "lines",
-          mask: "lines",
+          type: "words,chars",
           autoSplit: true,
           onSplit: (self) =>
-            gsap.from(self.lines, {
-              yPercent: 105,
-              duration: 1,
-              ease: "power4.out",
-              stagger: 0.1,
+            gsap.from(self.chars, {
+              rotationX: -95,
+              yPercent: 40,
+              autoAlpha: 0,
+              transformOrigin: "50% 100%",
+              transformPerspective: 600,
+              duration: 0.9,
+              ease: "back.out(1.6)",
+              stagger: 0.025,
               scrollTrigger: { trigger: ".sk-heading", start: "top 85%" },
             }),
         });
@@ -146,83 +148,64 @@ export default function Skills() {
           scrollTrigger: { trigger: ".sk-heading", start: "top 85%" },
         });
 
-        // ── Ticker: loops forever, speeds up and flips with scroll ─────────
-        const loops = gsap.utils.toArray<HTMLElement>(".sk-row", section).map((row, i) =>
+        // ── Ticker rows slide in opposite directions with scroll ─────────
+        gsap.utils.toArray<HTMLElement>(".sk-row", section).forEach((row, i) => {
           gsap.fromTo(
             row,
-            { xPercent: i % 2 ? -50 : 0 },
-            { xPercent: i % 2 ? 0 : -50, duration: 40, ease: "none", repeat: -1 }
-          )
+            { xPercent: i % 2 ? -22 : 0 },
+            {
+              xPercent: i % 2 ? 0 : -22,
+              ease: "none",
+              scrollTrigger: { trigger: ".sk-ticker", start: "top bottom", end: "bottom top", scrub: 0.8 },
+            }
+          );
+        });
+
+        // ── Cards: open in a circle from the icon, then draw and type ────
+        const titles = gsap.utils.toArray<HTMLElement>(".sk-title", section).map((title) =>
+          SplitText.create(title, { type: "chars" })
         );
+        titles.forEach((split) => gsap.set(split.chars, { autoAlpha: 0 }));
 
-        pauseWhenOffscreen(".sk-ticker", loops);
-
-        let direction = 1;
-        ScrollTrigger.create({
-          trigger: ".sk-ticker",
-          start: "top bottom",
-          end: "bottom top",
-          onUpdate: (self) => {
-            direction = self.direction;
-            const boost = Math.min(Math.abs(self.getVelocity()) / 250, 8);
-            loops.forEach((loop) => {
-              gsap.killTweensOf(loop);
-              loop.timeScale(direction * (1 + boost));
-              gsap.to(loop, { timeScale: direction, duration: 1.2, ease: "power2.out" });
-            });
-          },
-        });
-
-        // Slight skew while scrolling fast
-        const skewTo = gsap.quickTo(".sk-row", "skewX", { duration: 0.5, ease: "power3.out" });
-        // onUpdate stops firing when scrolling stops, so straighten up shortly after.
-        const settle = gsap.delayedCall(0.12, () => skewTo(0)).pause();
-        ScrollTrigger.create({
-          trigger: ".sk-ticker",
-          start: "top bottom",
-          end: "bottom top",
-          onUpdate: (self) => {
-            skewTo(gsap.utils.clamp(-8, 8, self.getVelocity() / -300));
-            settle.restart(true);
-          },
-          onToggle: () => skewTo(0),
-        });
-
-        // ── Cards: tumble in as a batch, then decode titles & chips ────────
-        gsap.set(".sk-card", { autoAlpha: 0, y: 70, rotationX: -40, transformOrigin: "50% 100%" });
+        // The icon tile sits 28px + 22px in from the top-left corner.
+        const ORIGIN = "50px 50px";
+        gsap.set(".sk-card", { clipPath: `circle(0% at ${ORIGIN})` });
 
         ScrollTrigger.batch(".sk-card", {
           start: "top 88%",
           once: true,
           onEnter: (batch) => {
-            gsap.to(batch, {
-              autoAlpha: 1,
-              y: 0,
-              rotationX: 0,
-              duration: 1,
-              ease: "power4.out",
-              stagger: 0.1,
-            });
-
             (batch as HTMLElement[]).forEach((card, i) => {
-              const delay = 0.25 + i * 0.1;
-              const title = card.querySelector<HTMLElement>(".sk-title");
-              const count = card.querySelector<HTMLElement>(".sk-count");
+              const delay = i * 0.12;
+              gsap.to(card, {
+                clipPath: `circle(150% at ${ORIGIN})`,
+                duration: 1.1,
+                delay,
+                ease: "power3.inOut",
+                clearProps: "clipPath",
+              });
 
-              if (title) {
-                gsap.to(title, {
-                  delay,
-                  duration: 1.1,
-                  scrambleText: {
-                    text: title.dataset.text ?? title.textContent ?? "",
-                    chars: "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789",
-                    speed: 0.6,
-                  },
-                });
+              // Icon strokes draw themselves.
+              const strokes = card.querySelectorAll(".sk-icon svg > *");
+              if (strokes.length) {
+                gsap.fromTo(
+                  strokes,
+                  { drawSVG: "0%" },
+                  { drawSVG: "100%", delay: delay + 0.2, duration: 1, ease: "power2.inOut", stagger: 0.08 }
+                );
               }
+
+              // Title types out letter by letter.
+              const title = card.querySelector<HTMLElement>(".sk-title");
+              const split = titles.find((t) => t.elements[0] === title);
+              if (split) {
+                gsap.to(split.chars, { autoAlpha: 1, duration: 0.01, delay: delay + 0.35, stagger: 0.045 });
+              }
+
+              const count = card.querySelector<HTMLElement>(".sk-count");
               if (count) {
                 gsap.from(count, {
-                  delay,
+                  delay: delay + 0.3,
                   textContent: 0,
                   duration: 1,
                   ease: "power2.out",
@@ -232,37 +215,37 @@ export default function Skills() {
                   },
                 });
               }
-              const chips = card.querySelectorAll(".sk-chip");
-              if (chips.length) {
-                gsap.from(chips, {
-                  delay: delay + 0.15,
-                  scale: 0.6,
-                  autoAlpha: 0,
-                  duration: 0.5,
-                  ease: "back.out(2.2)",
-                  stagger: 0.05,
-                });
-              }
+
               const bar = card.querySelector(".sk-bar");
               if (bar) {
                 gsap.from(bar, {
-                  delay,
+                  delay: delay + 0.35,
                   scaleX: 0,
                   transformOrigin: "0% 50%",
-                  duration: 1.2,
-                  ease: "power3.inOut",
+                  duration: 1,
+                  ease: "power3.out",
                 });
               }
-              const icon = card.querySelector(".sk-icon");
-              if (icon) {
-                gsap.from(icon, { delay, scale: 0, rotation: -90, duration: 0.8, ease: "back.out(2)" });
+
+              // Chips slide in one after another.
+              const chips = card.querySelectorAll(".sk-chip");
+              if (chips.length) {
+                gsap.from(chips, {
+                  delay: delay + 0.5,
+                  x: -16,
+                  autoAlpha: 0,
+                  duration: 0.45,
+                  ease: "power2.out",
+                  stagger: 0.04,
+                });
               }
+
               const total = card.querySelector<HTMLElement>(".sk-total");
               if (total) {
                 const counter = { value: 0 };
                 gsap.to(counter, {
                   value: allSkills.length,
-                  delay,
+                  delay: delay + 0.3,
                   duration: 1.6,
                   ease: "power2.out",
                   onUpdate: () => {
@@ -273,6 +256,8 @@ export default function Skills() {
             });
           },
         });
+
+        return () => titles.forEach((split) => split.revert());
       });
 
       // ── Cursor spotlight on every card (all motion settings) ─────────────
