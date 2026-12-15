@@ -19,6 +19,7 @@ const links: { href: string; label: string; badge?: string }[] = [
   { href: "/#skills", label: "Skills" },
   { href: "/#projects", label: "Projects" },
   { href: "/#experience", label: "Experience" },
+  { href: "/blog", label: "Blog" },
   { href: "/affiliate", label: "Affiliate", badge: "New" },
   { href: "/#contact", label: "Contact" },
 ];

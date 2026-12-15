@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import AffiliateContent from "@/app/components/affiliate/AffiliateContent";
 import { commissionLabel, referral } from "@/app/data/affiliate";
 import JsonLd from "@/app/components/JsonLd";
+import { getAffiliateLinks } from "@/app/lib/supabase";
 import { site } from "@/app/data/site";
 
 const title = "Affiliate program";
@@ -25,11 +26,12 @@ const faqJsonLd = {
   })),
 };
 
-export default function AffiliatePage() {
+export default async function AffiliatePage() {
+  const gear = await getAffiliateLinks();
   return (
     <main id="main" tabIndex={-1} className="flex flex-1 flex-col outline-none">
       <JsonLd data={faqJsonLd} />
-      <AffiliateContent />
+      <AffiliateContent gear={gear} />
     </main>
   );
 }

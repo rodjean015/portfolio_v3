@@ -6,6 +6,8 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import { commissionLabel, referral, tools } from "@/app/data/affiliate";
 import { onLoaderDone } from "@/app/lib/loader";
+import AffiliateGear from "@/app/components/affiliate/AffiliateGear";
+import type { AffiliateLink } from "@/app/lib/supabase";
 import AffiliateForm from "@/app/components/affiliate/AffiliateForm";
 
 gsap.registerPlugin(useGSAP, ScrollTrigger);
@@ -34,7 +36,7 @@ function ArrowUpRight({ className }: { className?: string }) {
   );
 }
 
-export default function AffiliateContent() {
+export default function AffiliateContent({ gear = [] }: { gear?: AffiliateLink[] }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const [projectValue, setProjectValue] = useState(10000);
   const earningsRef = useRef<HTMLSpanElement>(null);
@@ -374,6 +376,9 @@ export default function AffiliateContent() {
           })}
         </ul>
       </section>
+
+      {/* ── Gear (affiliate_links in Supabase) ─────────────────────────────── */}
+      <AffiliateGear items={gear} />
 
       {/* ── FAQ ────────────────────────────────────────────────────────── */}
       <section className="mx-auto max-w-3xl px-6 pb-24 sm:pb-32">

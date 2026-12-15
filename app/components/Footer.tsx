@@ -24,6 +24,7 @@ const navigation = [
   { href: "/#projects", label: "Projects" },
   { href: "/#experience", label: "Experience" },
   { href: "/#contact", label: "Contact" },
+  { href: "/blog", label: "Blog" },
   { href: "/affiliate", label: "Affiliate" },
 ];
 
