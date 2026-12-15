@@ -183,7 +183,7 @@ export default function Footer() {
   );
 
   return (
-    <footer ref={footerRef} data-nav-dark className="relative -mt-px overflow-hidden bg-zinc-950 text-zinc-400">
+    <footer ref={footerRef} data-nav-dark className="site-chrome relative -mt-px overflow-hidden bg-zinc-950 text-zinc-400">
       {/* Soft glow rising from the bottom edge */}
       <div
         aria-hidden

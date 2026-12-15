@@ -345,7 +345,7 @@ export default function Navbar() {
 
   return (
     <>
-      <header ref={headerRef} data-theme="light" className="group/nav fixed inset-x-0 top-0 z-50 px-3 sm:px-6">
+      <header ref={headerRef} data-theme="light" className="site-chrome group/nav fixed inset-x-0 top-0 z-50 px-3 sm:px-6">
         {showPromo && (
           <div ref={promoRef} className="promo-bar -mx-3 overflow-hidden sm:-mx-6">
             <div className="relative flex h-9 items-center justify-center gap-2 bg-zinc-950 px-10 text-[12.5px] text-zinc-300 dark:bg-zinc-900">
@@ -531,8 +531,8 @@ export default function Navbar() {
       </header>
 
       {/* Spacer so page content starts below the fixed header */}
-      <div aria-hidden className="h-16 shrink-0" />
-      {showPromo && <div aria-hidden className="promo-spacer h-9 shrink-0" />}
+      <div aria-hidden className="site-chrome h-16 shrink-0" />
+      {showPromo && <div aria-hidden className="site-chrome promo-spacer h-9 shrink-0" />}
 
       {/* Mobile / tablet menu */}
       <div
@@ -543,7 +543,7 @@ export default function Navbar() {
         aria-label="Menu"
         aria-hidden={!open}
         inert={!open}
-        className="invisible fixed inset-0 z-40 flex flex-col bg-[var(--background)] px-6 pb-10 pt-28 lg:hidden"
+        className="site-chrome invisible fixed inset-0 z-40 flex flex-col bg-[var(--background)] px-6 pb-10 pt-28 lg:hidden"
       >
         <nav aria-label="Mobile">
         <ul className="flex flex-col gap-1">

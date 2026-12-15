@@ -66,7 +66,8 @@ const loaderInitScript = `(function () {
     var root = document.documentElement;
     var seen = sessionStorage.getItem("loader-seen");
     var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    root.classList.add(seen || reduce ? "loader-skip" : "is-loading");
+    var admin = location.pathname.indexOf("/admin") === 0;
+    root.classList.add(seen || reduce || admin ? "loader-skip" : "is-loading");
   } catch (e) {
     document.documentElement.classList.add("loader-skip");
   }

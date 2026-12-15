@@ -75,3 +75,10 @@ html.promo-dismissed .promo-spacer {
     animation: none;
   }
 }
+
+/* Admin area (app/admin): hide the public site's navbar, footer and loader.
+   Hidden with CSS rather than unmounted so their animations still work after
+   navigating back to the site. */
+body:has(.admin-root) :is(.site-chrome, .site-loader) {
+  display: none !important;
+}
