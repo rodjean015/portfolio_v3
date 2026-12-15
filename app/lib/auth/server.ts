@@ -27,7 +27,8 @@ export async function createSupabaseServer() {
 
 /**
  * Who is making the request. getUser() verifies the token with Supabase (unlike reading the
- * cookie), and is_admin() checks the admins table (supabase/admin.sql).
+ * cookie), and is_admin() checks for the "superadmin" role in the
+ * user's app metadata (supabase/admin.sql).
  */
 export async function getAdmin() {
   const supabase = await createSupabaseServer();
