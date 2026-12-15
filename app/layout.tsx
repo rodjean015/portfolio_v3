@@ -1,10 +1,11 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import Navbar from "@/app/components/Navbar";
 import Footer from "@/app/components/Footer";
 import Loader from "@/app/components/Loader";
 import { site } from "@/app/data/site";
 import { themeInitScript } from "@/app/lib/theme";
+import { promoInitScript } from "@/app/lib/promo";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -18,8 +19,45 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: `${site.name} — ${site.role}`,
-  description: `Portfolio of ${site.name}, a ${site.role.toLowerCase()} building web and mobile products end to end.`,
+  metadataBase: new URL(site.url),
+  title: {
+    default: `${site.name} — ${site.role}`,
+    template: `%s — ${site.name}`,
+  },
+  description: site.description,
+  keywords: site.keywords,
+  applicationName: site.name,
+  authors: [{ name: site.name, url: site.url }],
+  creator: site.name,
+  publisher: site.name,
+  category: "technology",
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    locale: "en_US",
+    url: "/",
+    siteName: site.name,
+    title: `${site.name} — ${site.role}`,
+    description: site.description,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: `${site.name} — ${site.role}`,
+    description: site.description,
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1 },
+  },
+  formatDetection: { telephone: false },
+};
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
+  ],
 };
 
 // Runs before first paint: show the loading screen once per session (never with reduced motion).
@@ -42,7 +80,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <script dangerouslySetInnerHTML={{ __html: themeInitScript + loaderInitScript }} />
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript + promoInitScript + loaderInitScript }} />
+        <a
+          href="#main"
+          className="sr-only fixed left-4 top-4 z-[200] rounded-full bg-[var(--foreground)] px-4 py-2 text-sm font-medium text-[var(--background)] focus:not-sr-only focus:outline-none focus:ring-2 focus:ring-emerald-400"
+        >
+          Skip to content
+        </a>
         <Loader />
         <Navbar />
         {children}

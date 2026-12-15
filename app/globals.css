@@ -20,6 +20,9 @@
   --background: #0a0a0a;
   --foreground: #ededed;
   color-scheme: dark;
+  /* Secondary text: stock zinc-500 is ~4.1:1 on the dark background (WCAG AA needs 4.5:1).
+     This slightly lighter tone keeps the hierarchy and passes (~5.4:1). */
+  --color-zinc-500: oklch(63% 0.016 285.94);
 }
 
 /* Theme switch: the new theme is revealed with a clip-path circle (see lib/theme.ts). */
@@ -57,4 +60,18 @@ body {
 
 html.is-loading {
   overflow: hidden;
+}
+
+/* Dismissed announcement bar: see app/lib/promo.ts */
+html.promo-dismissed .promo-bar,
+html.promo-dismissed .promo-spacer {
+  display: none;
+}
+
+/* Respect reduced motion for decorative CSS loops (GSAP motion checks the same query). */
+@media (prefers-reduced-motion: reduce) {
+  .animate-ping,
+  .animate-pulse {
+    animation: none;
+  }
 }

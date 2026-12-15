@@ -24,6 +24,7 @@ const navigation = [
   { href: "/#projects", label: "Projects" },
   { href: "/#experience", label: "Experience" },
   { href: "/#contact", label: "Contact" },
+  { href: "/affiliate", label: "Affiliate" },
 ];
 
 const elsewhere = [
@@ -197,10 +198,10 @@ export default function Footer() {
               <LogoMark className="h-9 w-9" />
               <span className="flex flex-col leading-tight">
                 <span className="text-base font-semibold tracking-tight">{site.name}</span>
-                <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-zinc-500">{site.role}</span>
+                <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-zinc-400">{site.role}</span>
               </span>
             </a>
-            <p className="max-w-xs text-sm leading-6 text-zinc-500">
+            <p className="max-w-xs text-sm leading-6 text-zinc-400">
               Building web and mobile products end to end, from data models to polished interfaces.
             </p>
 
@@ -225,7 +226,7 @@ export default function Footer() {
               </div>
             )}
 
-            <p className="inline-flex items-center gap-2 font-mono text-xs text-zinc-500">
+            <p className="inline-flex items-center gap-2 font-mono text-xs text-zinc-400">
               <span className="relative flex h-1.5 w-1.5">
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-70" />
                 <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-400" />
@@ -236,7 +237,7 @@ export default function Footer() {
 
           {/* Navigation */}
           <nav aria-label="Footer" className="ft-col">
-            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-zinc-600">Navigation</p>
+            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-zinc-400/80">Navigation</p>
             <ul className="mt-5 flex flex-col gap-3">
               {navigation.map((link) => (
                 <li key={link.href}>
@@ -248,7 +249,7 @@ export default function Footer() {
 
           {/* Elsewhere */}
           <div className="ft-col">
-            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-zinc-600">Elsewhere</p>
+            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-zinc-400/80">Elsewhere</p>
             <ul className="mt-5 flex flex-col gap-3">
               {elsewhere.map((link) => (
                 <li key={link.label}>
@@ -284,13 +285,13 @@ export default function Footer() {
                 </svg>
               </span>
             </button>
-            <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-zinc-600">Back to top</span>
+            <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-zinc-400/80">Back to top</span>
           </div>
         </div>
 
         <span className="ft-line block h-px w-full bg-white/10" />
 
-        <div className="ft-col flex flex-col gap-4 py-6 font-mono text-xs text-zinc-600 sm:flex-row sm:items-center sm:justify-between">
+        <div className="ft-col flex flex-col gap-4 py-6 font-mono text-xs text-zinc-400/80 sm:flex-row sm:items-center sm:justify-between">
           <span>
             © <span className="ft-year" /> {site.name}. All rights reserved.
           </span>

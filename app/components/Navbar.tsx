@@ -10,16 +10,21 @@ import { site } from "@/app/data/site";
 import { LogoMark } from "@/app/components/Logo";
 import ThemeToggle from "@/app/components/ThemeToggle";
 import { onLoaderDone } from "@/app/lib/loader";
+import { dismissPromo } from "@/app/lib/promo";
 
 gsap.registerPlugin(useGSAP, DrawSVGPlugin);
 
 // "/#id" links track sections on the home page; plain paths match the current route.
-const links = [
+const links: { href: string; label: string; badge?: string }[] = [
   { href: "/#skills", label: "Skills" },
   { href: "/#projects", label: "Projects" },
   { href: "/#experience", label: "Experience" },
+  { href: "/affiliate", label: "Affiliate", badge: "New" },
   { href: "/#contact", label: "Contact" },
 ];
+
+/** Announcement bar; dismissal is remembered (see promoInitScript in app/lib/promo.ts). */
+const PROMO_HIDDEN_ON = ["/affiliate"];
 
 const sectionLinks = links.filter((l) => l.href.startsWith("/#"));
 // Sections that exist on the home page but have no nav link: they clear the highlight.
@@ -67,12 +72,15 @@ export default function Navbar() {
   const overlayRef = useRef<HTMLDivElement>(null);
   const lineTopRef = useRef<HTMLSpanElement>(null);
   const lineBottomRef = useRef<HTMLSpanElement>(null);
+  const promoRef = useRef<HTMLDivElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
   const menuTl = useRef<gsap.core.Timeline | null>(null);
   const linkEls = useRef(new Map<string, HTMLAnchorElement>());
   const hovering = useRef(false);
   const openRef = useRef(open);
 
   const isHome = pathname === "/";
+  const showPromo = !PROMO_HIDDEN_ON.some((p) => pathname?.startsWith(p));
   const active = isHome
     ? sectionActive
     : links.find((l) => !l.href.startsWith("/#") && pathname?.startsWith(l.href))?.href ?? null;
@@ -163,6 +171,15 @@ export default function Navbar() {
             ease: "power3.out",
           });
           gsap.to(bg, { autoAlpha: floating ? 1 : 0, duration: 0.4, ease: "power2.out" });
+          // The announcement bar folds away once the navbar floats
+          if (promoRef.current) {
+            gsap.to(promoRef.current, {
+              height: floating ? 0 : "auto",
+              autoAlpha: floating ? 0 : 1,
+              duration: 0.4,
+              ease: "power3.out",
+            });
+          }
         }
 
         const goingDown = y > lastY + 2;
@@ -294,7 +311,17 @@ export default function Navbar() {
     }
 
     document.documentElement.style.overflow = open ? "hidden" : "";
-    if (!open) return;
+    document.querySelectorAll<HTMLElement>("main, footer, .promo-bar").forEach((el) => {
+      el.inert = open;
+    });
+    if (!open) {
+      if (overlayRef.current?.contains(document.activeElement)) menuButtonRef.current?.focus();
+      return;
+    }
+    // Focus the first link once the overlay is visible (the open timeline reveals it).
+    const focusFirst = gsap.delayedCall(0.05, () =>
+      overlayRef.current?.querySelector<HTMLElement>(".mobile-link")?.focus({ preventScroll: true })
+    );
 
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
     const mq = window.matchMedia("(min-width: 1024px)");
@@ -302,6 +329,7 @@ export default function Navbar() {
     window.addEventListener("keydown", onKey);
     mq.addEventListener("change", onBreakpoint);
     return () => {
+      focusFirst.kill();
       window.removeEventListener("keydown", onKey);
       mq.removeEventListener("change", onBreakpoint);
     };
@@ -309,11 +337,46 @@ export default function Navbar() {
 
   useEffect(() => () => {
     document.documentElement.style.overflow = "";
+    document.querySelectorAll<HTMLElement>("main, footer, .promo-bar").forEach((el) => {
+      el.inert = false;
+    });
   }, []);
 
   return (
     <>
       <header ref={headerRef} data-theme="light" className="group/nav fixed inset-x-0 top-0 z-50 px-3 sm:px-6">
+        {showPromo && (
+          <div ref={promoRef} className="promo-bar -mx-3 overflow-hidden sm:-mx-6">
+            <div className="relative flex h-9 items-center justify-center gap-2 bg-zinc-950 px-10 text-[12.5px] text-zinc-300 dark:bg-zinc-900">
+              <span aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(40%_120%_at_50%_0%,rgba(16,185,129,0.22),transparent)]" />
+              <span className="relative hidden rounded-full bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-emerald-300 ring-1 ring-emerald-400/30 sm:inline">
+                New
+              </span>
+              <Link
+                href="/affiliate"
+                className="group/promo relative inline-flex items-center gap-1.5 truncate rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
+              >
+                <span className="truncate">
+                  Refer a client and earn <span className="font-semibold text-white">10%</span>
+                  <span className="hidden sm:inline"> of the project. Join the affiliate program</span>
+                </span>
+                <svg viewBox="0 0 16 16" fill="none" aria-hidden className="h-3.5 w-3.5 shrink-0 text-emerald-400 transition-transform duration-300 group-hover/promo:translate-x-0.5">
+                  <path d="M3 8h10m0 0L9 4m4 4l-4 4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </Link>
+              <button
+                type="button"
+                onClick={dismissPromo}
+                aria-label="Dismiss announcement"
+                className="absolute right-2 grid h-7 w-7 place-items-center rounded-full text-zinc-500 outline-none transition-colors hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-emerald-400/60 sm:right-4"
+              >
+                <svg viewBox="0 0 16 16" fill="none" aria-hidden className="h-3 w-3">
+                  <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        )}
         <div
           ref={barRef}
           className="invisible relative mx-auto flex h-16 max-w-6xl items-center justify-between pl-4 pr-2.5 sm:pl-5 sm:pr-3"
@@ -333,7 +396,6 @@ export default function Navbar() {
           <Link
             href="/#top"
             onClick={() => setOpen(false)}
-            aria-label={`${site.name}, back to top`}
             className="nav-item nav-logo flex items-center gap-3 rounded-xl text-[var(--foreground)] outline-none transition-colors duration-300 focus-visible:ring-2 focus-visible:ring-emerald-400/60 group-data-[theme=dark]/nav:text-white"
           >
             <LogoMark className="h-7 w-7 shrink-0" />
@@ -343,10 +405,12 @@ export default function Navbar() {
                 {site.role}
               </span>
             </span>
+            <span className="sr-only">, back to top</span>
           </Link>
 
+          <nav aria-label="Primary" className="hidden lg:block">
           <ul
-            className="relative hidden items-center lg:flex"
+            className="relative flex items-center"
             onMouseLeave={() => {
               hovering.current = false;
               moveIndicator(indicatorRef.current, activeRef.current, linkEls.current);
@@ -387,6 +451,11 @@ export default function Navbar() {
                         </span>
                       </span>
                     </span>
+                    {link.badge && (
+                      <span className="absolute -right-1 -top-1.5 rounded-full bg-emerald-400 px-1.5 py-px font-mono text-[9px] font-medium uppercase leading-[14px] tracking-wider text-emerald-950 shadow-[0_2px_8px_-2px_rgba(16,185,129,0.6)]">
+                        {link.badge}
+                      </span>
+                    )}
                     {isActive && (
                       <span aria-hidden className="absolute -bottom-0.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-emerald-400" />
                     )}
@@ -395,6 +464,7 @@ export default function Navbar() {
               );
             })}
           </ul>
+          </nav>
 
           <div className="flex items-center gap-3">
             <span className="nav-item hidden items-center gap-2 rounded-full border border-black/[.08] px-3 py-1.5 font-mono text-[11px] text-zinc-500 transition-colors duration-300 xl:inline-flex dark:border-white/[.1] group-data-[theme=dark]/nav:border-white/[.12] group-data-[theme=dark]/nav:text-zinc-400">
@@ -436,6 +506,7 @@ export default function Navbar() {
             </span>
 
             <button
+              ref={menuButtonRef}
               type="button"
               onClick={() => setOpen((v) => !v)}
               aria-label={open ? "Close menu" : "Open menu"}
@@ -460,15 +531,20 @@ export default function Navbar() {
 
       {/* Spacer so page content starts below the fixed header */}
       <div aria-hidden className="h-16 shrink-0" />
+      {showPromo && <div aria-hidden className="promo-spacer h-9 shrink-0" />}
 
       {/* Mobile / tablet menu */}
       <div
         id="mobile-menu"
         ref={overlayRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Menu"
         aria-hidden={!open}
         inert={!open}
         className="invisible fixed inset-0 z-40 flex flex-col bg-[var(--background)] px-6 pb-10 pt-28 lg:hidden"
       >
+        <nav aria-label="Mobile">
         <ul className="flex flex-col gap-1">
           {links.map((link, i) => {
             const isActive = active === link.href;
@@ -485,11 +561,17 @@ export default function Navbar() {
                     {String(i + 1).padStart(2, "0")}
                   </span>
                   {link.label}
+                  {link.badge && (
+                    <span className="self-center rounded-full bg-emerald-400 px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-emerald-950">
+                      {link.badge}
+                    </span>
+                  )}
                 </Link>
               </li>
             );
           })}
         </ul>
+        </nav>
 
         <div className="mobile-meta mt-auto flex flex-col gap-4 border-t border-black/[.07] pt-6 dark:border-white/[.09]">
           <ThemeToggle variant="row" />

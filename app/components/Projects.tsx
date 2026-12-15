@@ -380,7 +380,7 @@ export default function Projects() {
             <h2 className="mt-4 text-5xl font-semibold leading-[1.02] tracking-[-0.04em] text-[var(--foreground)] sm:text-6xl">
               <SplitChars text="Things I've" />
               <br />
-              <span className="text-zinc-400 dark:text-zinc-500">
+              <span className="text-zinc-500">
                 <SplitChars text="built & shipped." />
               </span>
             </h2>
@@ -556,7 +556,7 @@ export default function Projects() {
               />
               <div className="pj-other-row relative grid gap-3 py-7 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,0.8fr)] sm:items-baseline sm:gap-10">
                 <h3 className="flex items-baseline gap-3 text-lg font-semibold tracking-tight text-[var(--foreground)]">
-                  <span className="font-mono text-[11px] font-normal text-zinc-400 transition-colors duration-300 group-hover:text-emerald-500">
+                  <span className="font-mono text-[11px] font-normal text-zinc-500 transition-colors dark:text-zinc-400 duration-300 group-hover:text-emerald-500">
                     {pad(COUNT + i + 1)}
                   </span>
                   <span className="transition-transform duration-500 ease-[cubic-bezier(0.76,0,0.24,1)] sm:group-hover:translate-x-2">

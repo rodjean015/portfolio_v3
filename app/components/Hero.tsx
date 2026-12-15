@@ -10,6 +10,7 @@ import { projects } from "@/app/data/projects";
 import { skills } from "@/app/data/skills";
 import { site } from "@/app/data/site";
 import { onLoaderDone } from "@/app/lib/loader";
+import { pauseWhenOffscreen } from "@/app/lib/motion";
 
 gsap.registerPlugin(useGSAP, ScrollTrigger, DrawSVGPlugin);
 
@@ -50,6 +51,12 @@ const prefersReducedMotion = () =>
 export default function Hero() {
   const [active, setActive] = useState(0);
   const [ready, setReady] = useState(false);
+  // Autoplay can be paused by the user (WCAG 2.2.2) and holds while keyboard focus is in the controls.
+  const [paused, setPaused] = useState(false);
+  const [focusHeld, setFocusHeld] = useState(false);
+  const halted = paused || focusHeld;
+  const haltedRef = useRef(halted);
+  const marqueeRef = useRef<gsap.core.Tween | null>(null);
 
   const sectionRef = useRef<HTMLElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -78,7 +85,8 @@ export default function Hero() {
         .timeline({ paused: true, defaults: { ease: "power3.out" } })
         .set(section, { autoAlpha: 1 })
         .from(".hero-word", { yPercent: 115, duration: 1, stagger: 0.06, ease: "power4.out" })
-        .from(".hero-fade", { y: 18, autoAlpha: 0, duration: 0.8, stagger: 0.08 }, "-=0.65")
+        // Copy fades up alongside the headline (not after it): the paragraph is the LCP element
+        .from(".hero-fade", { y: 18, autoAlpha: 0, duration: 0.8, stagger: 0.08 }, 0.25)
         .from(
           cards,
           {
@@ -133,10 +141,11 @@ export default function Hero() {
       const stopWaiting = onLoaderDone(() => tl.play());
 
       // Tech stack marquee
-      gsap.to(".hero-marquee-track", { xPercent: -50, duration: 45, ease: "none", repeat: -1 });
+      const marquee = gsap.to(".hero-marquee-track", { xPercent: -50, duration: 45, ease: "none", repeat: -1 });
+      marqueeRef.current = marquee;
 
       // Floating "live" badge bobs gently
-      gsap.to(".hero-chip-float", {
+      const chipFloat = gsap.to(".hero-chip-float", {
         y: -8,
         duration: 2.4,
         ease: "sine.inOut",
@@ -160,7 +169,7 @@ export default function Hero() {
         );
       });
 
-      gsap.to(".hero-blob", {
+      const blobs = gsap.to(".hero-blob", {
         x: "random(-60, 60)",
         y: "random(-40, 40)",
         scale: "random(0.9, 1.15)",
@@ -170,6 +179,9 @@ export default function Hero() {
         yoyo: true,
         repeatRefresh: true,
       });
+
+      // Ambient loops stop while the hero is scrolled out of view
+      pauseWhenOffscreen(section, [marquee, chipFloat, blobs]);
 
       return () => {
         stopWaiting();
@@ -225,7 +237,7 @@ export default function Hero() {
     const onLeave = () => {
       rotateX(0);
       rotateY(0);
-      autoplay.current?.resume();
+      if (!haltedRef.current) autoplay.current?.resume();
     };
 
     stage.addEventListener("pointermove", onMove);
@@ -351,10 +363,21 @@ export default function Hero() {
       }
     );
     autoplay.current = tween;
+    if (haltedRef.current) tween.pause();
     return () => {
       tween.kill();
     };
   }, [active, ready]);
+
+  // Pause/resume the slideshow (and the stack marquee, for the user's pause button).
+  useEffect(() => {
+    haltedRef.current = halted;
+    if (halted) autoplay.current?.pause();
+    else autoplay.current?.resume();
+  }, [halted]);
+  useEffect(() => {
+    marqueeRef.current?.timeScale(paused ? 0 : 1);
+  }, [paused]);
 
   const current = projects[active];
 
@@ -367,8 +390,8 @@ export default function Hero() {
       {/* Background */}
       <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
         <div className="hero-grid absolute inset-0" />
-        <div className="hero-blob absolute -top-24 right-[8%] h-[420px] w-[420px] rounded-full bg-emerald-400/20 blur-[110px] dark:bg-emerald-500/15" />
-        <div className="hero-blob absolute bottom-0 left-[-6%] h-[360px] w-[360px] rounded-full bg-sky-400/15 blur-[110px] dark:bg-sky-500/10" />
+        <div className="hero-blob absolute will-change-transform -top-24 right-[8%] h-[420px] w-[420px] rounded-full bg-emerald-400/20 blur-[110px] dark:bg-emerald-500/15" />
+        <div className="hero-blob absolute will-change-transform bottom-0 left-[-6%] h-[360px] w-[360px] rounded-full bg-sky-400/15 blur-[110px] dark:bg-sky-500/10" />
         {/* Cursor spotlight, centred on the pointer via x/y */}
         <div className="hero-spot absolute left-0 top-0 -ml-[260px] -mt-[260px] h-[520px] w-[520px] rounded-full bg-[radial-gradient(circle,rgba(16,185,129,0.13),transparent_65%)] opacity-0" />
       </div>
@@ -407,7 +430,7 @@ export default function Hero() {
               {headline.map((line) => (
                 <span
                   key={line.text}
-                  className={`block [text-wrap:balance] ${line.muted ? "text-zinc-400 dark:text-zinc-500" : ""}`}
+                  className={`block [text-wrap:balance] ${line.muted ? "text-zinc-500" : ""}`}
                 >
                   {line.text.split(" ").map((word, i) => (
                     <span key={i}>
@@ -531,10 +554,17 @@ export default function Hero() {
             </div>
 
             {/* Caption + controls */}
-            <div className="hero-caption mt-8 flex flex-col gap-5">
+            <div
+              className="hero-caption mt-8 flex flex-col gap-5"
+              onFocus={() => setFocusHeld(true)}
+              onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget)) setFocusHeld(false);
+              }}
+            >
               <div ref={captionRef} className="flex items-end justify-between gap-4">
-                <div className="min-w-0">
-                  <p className="cap font-mono text-xs text-zinc-500">
+                {/* Announce slide changes only when the user is driving (not on every autoplay tick) */}
+                <div className="min-w-0" aria-live={halted ? "polite" : "off"} aria-atomic="true">
+                  <p className="cap font-mono text-xs text-zinc-600 dark:text-zinc-400">
                     {String(active + 1).padStart(2, "0")} / {String(COUNT).padStart(2, "0")} ·{" "}
                     {current.category}
                   </p>
@@ -567,13 +597,13 @@ export default function Hero() {
                 )}
               </div>
 
-              <div className="flex gap-2" role="tablist" aria-label="Featured projects">
+              <div className="flex items-center gap-3">
+              <div className="flex flex-1 gap-2" role="group" aria-label="Featured projects">
                 {projects.map((project, i) => (
                   <button
                     key={project.image}
                     type="button"
-                    role="tab"
-                    aria-selected={i === active}
+                    aria-current={i === active ? "true" : undefined}
                     aria-label={`Show ${project.title}`}
                     onClick={() => setActive(i)}
                     className="group relative h-6 flex-1"
@@ -588,6 +618,23 @@ export default function Hero() {
                     </span>
                   </button>
                 ))}
+              </div>
+                <button
+                  type="button"
+                  onClick={() => setPaused((p) => !p)}
+                  aria-label={paused ? "Play project slideshow" : "Pause project slideshow"}
+                  className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-black/[.1] text-zinc-600 outline-none transition-colors hover:bg-black/[.04] hover:text-[var(--foreground)] focus-visible:ring-2 focus-visible:ring-emerald-400/60 motion-reduce:hidden dark:border-white/[.14] dark:text-zinc-400 dark:hover:bg-white/[.06]"
+                >
+                  {paused ? (
+                    <svg viewBox="0 0 16 16" aria-hidden className="h-3 w-3">
+                      <path d="M5 3.5v9l7-4.5z" fill="currentColor" />
+                    </svg>
+                  ) : (
+                    <svg viewBox="0 0 16 16" aria-hidden className="h-3 w-3">
+                      <path d="M5 3.5v9M11 3.5v9" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                    </svg>
+                  )}
+                </button>
               </div>
             </div>
           </div>

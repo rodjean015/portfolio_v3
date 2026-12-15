@@ -61,7 +61,7 @@ function WithFigures({ text }: { text: string }) {
         /^\d+%$/.test(part) ? (
           <span
             key={i}
-            className="ex-num font-semibold text-emerald-600 tabular-nums dark:text-emerald-400"
+            className="ex-num font-semibold text-emerald-800 tabular-nums dark:text-emerald-400"
             data-value={parseInt(part, 10)}
           >
             {part}
@@ -274,7 +274,7 @@ export default function Experience() {
             Experience · {String(COUNT).padStart(2, "0")} roles
           </p>
           <h2 className="ex-heading mt-4 text-5xl font-semibold leading-[1.02] tracking-[-0.04em] text-[var(--foreground)] sm:text-6xl">
-            Where I&apos;ve been <span className="text-zinc-400 dark:text-zinc-500">building.</span>
+            Where I&apos;ve been <span className="text-zinc-500">building.</span>
           </h2>
           <p className="ex-fade mt-6 max-w-sm text-base leading-7 text-zinc-600 dark:text-zinc-400">
             From healthcare data to machine learning to leading full-stack builds for transport
@@ -287,7 +287,7 @@ export default function Experience() {
               aria-hidden
               className="pointer-events-none absolute -right-20 -top-20 h-52 w-52 rounded-full bg-emerald-400/15 blur-3xl"
             />
-            <div className="relative flex items-center justify-between font-mono text-[11px] uppercase tracking-[0.2em] text-zinc-500">
+            <div className="relative flex items-center justify-between font-mono text-[11px] uppercase tracking-[0.2em] text-zinc-600 dark:text-zinc-400">
               <span>Now viewing</span>
               <span>
                 <span className="ex-index text-[var(--foreground)]">01</span> / {pad(COUNT)}
@@ -312,12 +312,12 @@ export default function Experience() {
                 ))}
               </div>
             </div>
-            <div className="relative mt-2 h-[4.5rem] overflow-hidden">
+            <div aria-hidden className="relative mt-2 h-[4.5rem] overflow-hidden">
               <div className="ex-roller">
                 {experience.map((job) => (
                   <p
                     key={job.company}
-                    className="h-[4.5rem] font-mono text-6xl font-semibold leading-[4.5rem] tracking-tighter text-zinc-300 tabular-nums dark:text-zinc-700"
+                    className="h-[4.5rem] font-mono text-6xl font-semibold leading-[4.5rem] tracking-tighter text-black/45 tabular-nums dark:text-white/35"
                   >
                     {yearOf(job.start)}
                   </p>
@@ -344,11 +344,11 @@ export default function Experience() {
                     data-active={i === 0}
                     className="ex-jump group/jump flex w-full items-center gap-3 rounded-xl px-2 py-1.5 text-left text-sm text-zinc-500 outline-none transition-colors hover:bg-black/[.04] hover:text-[var(--foreground)] focus-visible:ring-2 focus-visible:ring-emerald-400/60 data-[active=true]:text-[var(--foreground)] dark:hover:bg-white/[.05]"
                   >
-                    <span className="font-mono text-[11px] text-zinc-400 transition-colors group-data-[active=true]/jump:text-emerald-500">
+                    <span className="font-mono text-[11px] text-zinc-500 transition-colors group-data-[active=true]/jump:text-emerald-700 dark:text-zinc-400 dark:group-data-[active=true]/jump:text-emerald-400">
                       {pad(i + 1)}
                     </span>
                     <span className="truncate">{job.company}</span>
-                    <span className="ml-auto font-mono text-[11px] text-zinc-400">{yearOf(job.start)}</span>
+                    <span className="ml-auto font-mono text-[11px] text-zinc-500 dark:text-zinc-400">{yearOf(job.start)}</span>
                   </button>
                 </li>
               ))}
@@ -396,7 +396,7 @@ export default function Experience() {
                 <span className="h-2 w-2 rounded-full bg-zinc-300 transition-[background-color,transform] duration-500 group-data-[active=true]/item:scale-125 group-data-[active=true]/item:bg-emerald-500 dark:bg-zinc-700" />
               </span>
 
-              <div className="relative rounded-3xl border border-transparent p-5 opacity-45 transition-[opacity,background-color,border-color,box-shadow] duration-500 group-data-[active=true]/item:border-black/[.08] group-data-[active=true]/item:bg-white group-data-[active=true]/item:opacity-100 group-data-[active=true]/item:shadow-[0_24px_60px_-30px_rgba(0,0,0,0.25)] sm:p-7 dark:group-data-[active=true]/item:border-white/[.1] dark:group-data-[active=true]/item:bg-white/[.03] dark:group-data-[active=true]/item:shadow-[0_24px_60px_-30px_rgba(0,0,0,0.8)]">
+              <div className="relative rounded-3xl border border-transparent p-5 opacity-85 transition-[opacity,background-color,border-color,box-shadow] duration-500 group-data-[active=true]/item:border-black/[.08] group-data-[active=true]/item:bg-white group-data-[active=true]/item:opacity-100 group-data-[active=true]/item:shadow-[0_24px_60px_-30px_rgba(0,0,0,0.25)] sm:p-7 dark:group-data-[active=true]/item:border-white/[.1] dark:group-data-[active=true]/item:bg-white/[.03] dark:group-data-[active=true]/item:shadow-[0_24px_60px_-30px_rgba(0,0,0,0.8)]">
                 {/* Emerald edge on the active card */}
                 <span
                   aria-hidden
@@ -426,11 +426,11 @@ export default function Experience() {
 
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                      <span className="ex-meta font-mono text-xs text-zinc-500">
+                      <span className="ex-meta font-mono text-xs text-zinc-600 dark:text-zinc-400">
                         {job.start} — {job.end}
                       </span>
                       <span
-                        className="ex-meta ex-duration rounded-full bg-black/[.04] px-2 py-0.5 font-mono text-[10px] text-zinc-500 dark:bg-white/[.06]"
+                        className="ex-meta ex-duration rounded-full bg-black/[.04] px-2 py-0.5 font-mono text-[10px] text-zinc-600 dark:bg-white/[.06] dark:text-zinc-400"
                         data-start={job.start}
                         data-end={job.end}
                       >
@@ -441,7 +441,7 @@ export default function Experience() {
                         })()}
                       </span>
                       {job.current && (
-                        <span className="ex-meta inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                        <span className="ex-meta inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-800 dark:text-emerald-400">
                           <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
                           Current
                         </span>
@@ -451,7 +451,7 @@ export default function Experience() {
                     <h3 className="ex-role mt-2 text-xl font-semibold tracking-tight text-[var(--foreground)] sm:text-2xl">
                       {job.role}
                     </h3>
-                    <p className="ex-meta mt-0.5 text-[15px] text-zinc-500">{job.company}</p>
+                    <p className="ex-meta mt-0.5 text-[15px] text-zinc-600 dark:text-zinc-400">{job.company}</p>
                   </div>
                 </div>
 
@@ -476,7 +476,7 @@ export default function Experience() {
                     {job.stack.map((tag) => (
                       <li
                         key={tag}
-                        className="ex-tag rounded-full border border-black/[.08] bg-[var(--background)] px-2.5 py-0.5 font-mono text-[11px] text-zinc-600 dark:border-white/[.1] dark:text-zinc-400"
+                        className="ex-tag rounded-full border border-black/[.08] bg-[var(--background)] px-2.5 py-0.5 font-mono text-[11px] text-zinc-700 dark:border-white/[.1] dark:text-zinc-400"
                       >
                         {tag}
                       </li>

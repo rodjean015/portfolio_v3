@@ -5,6 +5,7 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { SplitText } from "gsap/SplitText";
 import { ScrambleTextPlugin } from "gsap/ScrambleTextPlugin";
+import { pauseWhenOffscreen } from "@/app/lib/motion";
 import { useGSAP } from "@gsap/react";
 import { skills } from "@/app/data/skills";
 
@@ -149,6 +150,8 @@ export default function Skills() {
             { xPercent: i % 2 ? 0 : -50, duration: 40, ease: "none", repeat: -1 }
           )
         );
+
+        pauseWhenOffscreen(".sk-ticker", loops);
 
         let direction = 1;
         ScrollTrigger.create({
@@ -324,7 +327,7 @@ export default function Skills() {
             Toolkit · {pad(allSkills.length)} technologies
           </p>
           <h2 className="sk-heading mt-4 text-5xl font-semibold leading-[1.02] tracking-[-0.04em] text-[var(--foreground)] sm:text-6xl">
-            The stack I reach for, <span className="text-zinc-400 dark:text-zinc-500">front to back.</span>
+            The stack I reach for, <span className="text-zinc-500">front to back.</span>
           </h2>
         </div>
         <p className="sk-fade max-w-md text-base leading-7 text-zinc-600 lg:justify-self-end dark:text-zinc-400">
@@ -420,7 +423,7 @@ export default function Skills() {
             aria-hidden
             className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-emerald-500/30 blur-3xl transition-transform duration-700 group-hover:scale-125"
           />
-          <p className="relative font-mono text-xs uppercase tracking-[0.2em] text-white/50 dark:text-zinc-500">
+          <p className="relative font-mono text-xs uppercase tracking-[0.2em] text-white/50 dark:text-zinc-600">
             In total
           </p>
           <div className="relative mt-10">
