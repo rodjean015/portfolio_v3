@@ -48,6 +48,9 @@ const icons: Record<string, React.ReactNode> = {
       <path d="M10.5 5h3M11 18.5h2" />
     </>
   ),
+  Tools: (
+    <path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L3.5 17.3a1.8 1.8 0 0 0 2.5 2.5l5.8-5.8a4 4 0 0 0 5.2-5.4l-2.6 2.6-2.2-.4-.4-2.2 2.9-2.3Z" />
+  ),
   "Machine Learning": (
     <>
       <circle cx="5" cy="7" r="2" />
@@ -78,7 +81,8 @@ function CategoryIcon({ name, className }: { name: string; className?: string })
 }
 
 /** Bento layout: these categories get a double-width card on large screens. */
-const WIDE = new Set(["Frontend", "Machine Learning"]);
+// 7 categories + the summary card: four wide cards fill four rows of three exactly.
+const WIDE = new Set(["Frontend", "Infrastructure", "Machine Learning", "Tools"]);
 
 function Ticker({ items, outline }: { items: string[]; outline?: boolean }) {
   // Rendered twice so the loop can wrap seamlessly at -50%.
@@ -418,7 +422,7 @@ export default function Skills() {
         ))}
 
         {/* Summary card */}
-        <article className="sk-card group relative flex flex-col justify-between overflow-hidden rounded-3xl bg-zinc-950 p-7 text-white sm:col-span-2 lg:col-span-1 dark:bg-white dark:text-zinc-950">
+        <article className="sk-card group relative flex flex-col justify-between overflow-hidden rounded-3xl bg-zinc-950 p-7 text-white dark:bg-white dark:text-zinc-950">
           <div
             aria-hidden
             className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-emerald-500/30 blur-3xl transition-transform duration-700 group-hover:scale-125"
