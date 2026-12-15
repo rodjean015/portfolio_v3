@@ -36,11 +36,12 @@ export const projects: Project[] = [
   {
     title: "Ralph Gumatay",
     category: "Personal brand website",
-    // TODO: confirm the description and stack, and add the live URL
+    // TODO: confirm the description and stack
     description:
       "A personal brand site for a virtual assistant helping marketing agencies, finance brokers and real estate professionals with lead generation, admin support and social media management.",
     image: "/projects/1.png",
     tags: ["Next.js", "Tailwind CSS"],
+    liveUrl: "https://ralph-gumatay.vercel.app/",
   },
   {
     title: "Clip Crew",

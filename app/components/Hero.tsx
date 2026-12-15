@@ -32,15 +32,34 @@ const stats = [
 /** Every technology from the skills list, once each, for the marquee. */
 const stack = [...new Set(skills.flatMap((s) => s.items))];
 
-/** Where a card sits in the deck: 0 is the front card. */
+/**
+ * Where a card sits in the fanned deck: 0 is the front card. Cards pivot on their bottom
+ * edge, so the ones behind peek out to the upper left.
+ */
 function deckPosition(depth: number) {
   return {
-    y: -depth * 26,
-    scale: 1 - depth * 0.075,
-    rotation: 0,
+    x: -depth * 12,
+    y: -depth * 18,
+    xPercent: 0,
+    scale: 1 - depth * 0.05,
+    rotation: -depth * 3,
     autoAlpha: depth < 3 ? 1 : 0,
     zIndex: COUNT - depth,
   };
+}
+
+/** Off to the right, where the front card is thrown (and where it returns from going back). */
+const THROWN = { xPercent: 115, y: -40, rotation: 14, scale: 1 };
+
+/** The front card's image slowly zooms out while it's showing. */
+function drift(card: HTMLElement) {
+  const img = card.querySelector("img");
+  if (!img) return;
+  gsap.fromTo(
+    img,
+    { scale: 1.08 },
+    { scale: 1, duration: AUTOPLAY_SECONDS + 1.5, ease: "sine.out", overwrite: true }
+  );
 }
 
 const depthOf = (index: number, active: number) => (index - active + COUNT) % COUNT;
@@ -87,14 +106,16 @@ export default function Hero() {
         .from(".hero-word", { yPercent: 115, duration: 1, stagger: 0.06, ease: "power4.out" })
         // Copy fades up alongside the headline (not after it): the paragraph is the LCP element
         .from(".hero-fade", { y: 18, autoAlpha: 0, duration: 0.8, stagger: 0.08 }, 0.25)
+        // Cards are dealt in from the right, back of the deck first.
         .from(
           cards,
           {
-            y: "+=180",
-            rotation: (i: number) => (i % 2 ? -7 : 7),
+            xPercent: 60,
+            y: 60,
+            rotation: 18,
             autoAlpha: 0,
-            duration: 1.2,
-            stagger: { each: 0.12, from: "end" },
+            duration: 1.1,
+            stagger: { each: 0.1, from: "end" },
             ease: "power4.out",
           },
           0.35
@@ -138,7 +159,10 @@ export default function Hero() {
         return;
       }
 
-      const stopWaiting = onLoaderDone(() => tl.play());
+      const stopWaiting = onLoaderDone(() => {
+        tl.play();
+        if (cards[0]) drift(cards[0]);
+      });
 
       // Tech stack marquee
       const marquee = gsap.to(".hero-marquee-track", { xPercent: -50, duration: 45, ease: "none", repeat: -1 });
@@ -307,27 +331,61 @@ export default function Hero() {
     if (prev === active) return;
     prevActive.current = active;
 
+    const reduced = prefersReducedMotion();
+    // Forward (next, or a short jump ahead) throws the front card away; backward brings one back.
+    const forward = (active - prev + COUNT) % COUNT <= COUNT / 2;
+
     cardRefs.current.forEach((card, i) => {
       if (!card) return;
       const depth = depthOf(i, active);
       const target = deckPosition(depth);
       const shade = card.querySelector(".card-shade");
+      const img = card.querySelector("img");
       gsap.killTweensOf(card);
 
-      if (i === prev) {
-        // The old front card drops away, then slides in at the back.
+      if (reduced) {
+        gsap.set(card, target);
+        gsap.set(shade, { opacity: depth * 0.18 });
+        return;
+      }
+
+      if (forward && i === prev) {
+        // The old front card is thrown off to the right, then rejoins at the back.
         gsap
           .timeline()
-          .to(card, { y: 70, rotation: -8, autoAlpha: 0, duration: 0.45, ease: "power2.in" })
-          .set(card, { ...target, autoAlpha: 0 })
+          .set(card, { zIndex: COUNT + 1 })
+          .to(card, { ...THROWN, duration: 0.6, ease: "power3.in" })
+          .to(card, { autoAlpha: 0, duration: 0.2 }, "-=0.2")
+          .set(card, target)
+          .set(card, { autoAlpha: 0 })
+          .set(img, { scale: 1 })
           .set(shade, { opacity: depth * 0.18 })
-          .to(card, { autoAlpha: target.autoAlpha, duration: 0.5, ease: "power2.out" });
+          .to(card, { autoAlpha: target.autoAlpha, duration: 0.4, ease: "power2.out" });
+      } else if (!forward && i === active) {
+        // Going back: the card returns from the right and lands on top.
+        gsap.set(shade, { opacity: 0 });
+        gsap.fromTo(
+          card,
+          { ...THROWN, autoAlpha: 0, zIndex: COUNT + 1 },
+          {
+            ...target,
+            zIndex: COUNT + 1,
+            duration: 0.75,
+            ease: "power3.out",
+            onComplete: () => {
+              gsap.set(card, { zIndex: target.zIndex });
+            },
+          }
+        );
       } else {
         gsap.set(card, { zIndex: target.zIndex });
-        gsap.to(card, { ...target, duration: 0.8, delay: 0.12, ease: "power3.out" });
-        gsap.to(shade, { opacity: depth * 0.18, duration: 0.8, delay: 0.12 });
+        gsap.to(card, { ...target, duration: 0.8, delay: forward ? 0.15 : 0, ease: "power3.out" });
+        gsap.to(shade, { opacity: depth * 0.18, duration: 0.8, delay: forward ? 0.15 : 0 });
       }
     });
+
+    const front = cardRefs.current[active];
+    if (front && !reduced) drift(front);
 
     const caption = captionRef.current;
     if (caption) {
@@ -536,7 +594,7 @@ export default function Hero() {
                       cardRefs.current[i] = el;
                     }}
                     aria-hidden={i !== active}
-                    className="absolute inset-0 origin-top overflow-hidden rounded-2xl border border-black/[.08] bg-zinc-100 shadow-[0_30px_60px_-20px_rgba(0,0,0,0.35)] will-change-transform dark:border-white/[.1] dark:bg-zinc-900"
+                    className="absolute inset-0 origin-bottom overflow-hidden rounded-2xl border border-black/[.08] bg-zinc-100 shadow-[0_30px_60px_-20px_rgba(0,0,0,0.35)] will-change-transform dark:border-white/[.1] dark:bg-zinc-900"
                   >
                     <Image
                       src={project.image}
