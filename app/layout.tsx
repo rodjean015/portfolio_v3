@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import Navbar from "@/app/components/Navbar";
 import Footer from "@/app/components/Footer";
+import RouteTransition from "@/app/components/RouteTransition";
 import Loader from "@/app/components/Loader";
 import { site } from "@/app/data/site";
 import { themeInitScript } from "@/app/lib/theme";
@@ -89,6 +90,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           Skip to content
         </a>
         <Loader />
+        <RouteTransition />
         <Navbar />
         {children}
         <Footer />
